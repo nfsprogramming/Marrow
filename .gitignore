@@ -1,0 +1,20 @@
+.blood/
+*.exe
+*.dll
+*.pdb
+*.lib
+*.exp
+*.o
+*.obj
+
+# saves written by the examples
+*.marrow
+*.marrow.tmp
+
+# secrets and editor junk
+.env
+*.keystore
+*.jks
+.DS_Store
+.idea/
+.vscode/

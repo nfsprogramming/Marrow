@@ -1,0 +1,65 @@
+namespace marrow.ui
+
+/// Smallest comfortable touch target, in points.
+pub const TOUCH: f32 = 48.0
+
+/// The colors used for `theme`.
+pub fn palette(theme: ui.tokens.Theme) -> ui.Theme {
+    match theme {
+        .Light => ui.Theme.light()
+        _ => ui.Theme.dark()
+    }
+}
+
+/// Full-screen column with the theme background. Put `app_bar`, `content`
+/// and `bottom_nav` inside, in that order.
+pub fn screen<Msg>(mut v: ui.View<Msg>, key: str, theme: ui.tokens.Theme, body: |mut ui.View<Msg>| -> ()) {
+    let p = palette(theme)
+    let st = v.style(ui.Style { bg: .Some(p.bg), color: .Some(p.text) })
+    v.col(key, ui.Box { h: .Fill, style: st }, body)
+}
+
+/// The scrolling middle of a screen. Takes the height the bars leave.
+pub fn content<Msg>(mut v: ui.View<Msg>, key: str, body: |mut ui.View<Msg>| -> ()) {
+    v.scroll(key, ui.Box { h: .Fill, gap: 12.0, pad: ui.Insets.all(16.0) }, body)
+}
+
+/// Title bar with no back button.
+pub fn app_bar<Msg>(mut v: ui.View<Msg>, key: str, title: str, theme: ui.tokens.Theme) {
+    let st = v.style(ui.Style { font: ui.Font.sized(22.0, ui.FACE_SEMIBOLD), color: .Some(palette(theme).text) })
+    v.col(key, ui.Box { h: .Fixed(56.0), justify: .Center, pad: ui.Insets.xy(16.0, 0.0) }) { mut v =>
+        v.text("title", title, st)
+    }
+}
+
+/// Title bar with a back button that sends `back`.
+pub fn back_bar<Msg>(mut v: ui.View<Msg>, key: str, title: str, theme: ui.tokens.Theme, move back: Msg) {
+    let st = v.style(ui.Style { font: ui.Font.sized(20.0, ui.FACE_SEMIBOLD), color: .Some(palette(theme).text) })
+    v.row(key, ui.Box { h: .Fixed(56.0), gap: 8.0, align: .Center, pad: ui.Insets.xy(8.0, 0.0) }) { mut v =>
+        let btn = v.style(ui.Style { pad: ui.Insets.xy(12.0, 12.0), radius: 8.0 })
+        v.button_styled("back", "Back", btn, move back)
+        v.text("title", title, st)
+    }
+}
+
+/// Bottom tab bar. Tabs share the width equally.
+pub fn bottom_nav<Msg>(
+    mut v: ui.View<Msg>,
+    key: str,
+    labels: [str],
+    active: u64,
+    theme: ui.tokens.Theme,
+    pick: |u64| -> Msg,
+) {
+    let p = palette(theme)
+    let bar = v.style(ui.Style { bg: .Some(p.surface) })
+    v.row(key, ui.Box { h: .Fixed(64.0), style: bar, align: .Center, justify: .SpaceEvenly }) { mut v =>
+        for i in 0..labels.len() {
+            let kind: ui.kit.ButtonKind = if i == active { .Primary } else { .Ghost }
+            let spec = ui.kit.ButtonStyle { kind, size: .Lg, radius: 20.0 }
+            v.col_ix(i, ui.Box { w: .Hug, h: .Fixed(TOUCH), justify: .Center }) { mut v =>
+                ui.kit.button(mut v, "tab", labels[i], spec, theme, pick(i))
+            }
+        }
+    }
+}

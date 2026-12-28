@@ -1,0 +1,86 @@
+namespace marrow.ui
+
+/// A titled group on a raised card.
+pub fn section<Msg>(mut v: ui.View<Msg>, key: str, title: str, theme: ui.tokens.Theme, body: |mut ui.View<Msg>| -> ()) {
+    let p = palette(theme)
+    let head = v.style(ui.Style { color: .Some(p.muted), font: ui.Font.sized(13.0, ui.FACE_SEMIBOLD) })
+    ui.kit.card(mut v, key, 16.0, 10.0, 16.0, theme) { mut v =>
+        v.text("heading", title, head)
+        body(mut v)
+    }
+}
+
+/// A large number with a caption.
+pub fn stat<Msg>(mut v: ui.View<Msg>, key: str, label: str, value: str, theme: ui.tokens.Theme) {
+    let p = palette(theme)
+    let big = v.style(ui.Style { color: .Some(p.text), font: ui.Font.sized(32.0, ui.FACE_SEMIBOLD) })
+    let small = v.style(ui.Style { color: .Some(p.muted) })
+    v.col(key, ui.Box { h: .Hug, gap: 4.0 }) { mut v =>
+        v.text("value", value, big)
+        v.text("label", label, small)
+    }
+}
+
+/// Fraction of `goal` reached, from 0 to 1. A zero goal counts as 0.
+pub fn fraction(done: u64, goal: u64) -> f32 {
+    if goal == 0 { return 0.0 }
+    if done >= goal { return 1.0 }
+    done.to_f32() / goal.to_f32()
+}
+
+/// "done of goal unit" with a progress bar `width` points wide.
+pub fn goal_bar<Msg>(mut v: ui.View<Msg>, key: str, done: u64, goal: u64, unit: str, width: f32, theme: ui.tokens.Theme) {
+    let small = v.style(ui.Style { color: .Some(palette(theme).muted) })
+    v.col(key, ui.Box { h: .Hug, gap: 8.0 }) { mut v =>
+        v.text("label", "$done of $goal $unit", small)
+        ui.kit.progress_bar(mut v, "bar", fraction(done, goal), width, theme)
+    }
+}
+
+/// Full-width primary button for the main action on a screen.
+pub fn action<Msg>(mut v: ui.View<Msg>, key: str, label: str, theme: ui.tokens.Theme, move msg: Msg) {
+    let spec = ui.kit.ButtonStyle { kind: .Primary, size: .Lg, radius: 12.0, fill: true }
+    ui.kit.button(mut v, key, label, spec, theme, move msg)
+}
+
+/// A list row with a title, a detail line and one button on the right.
+pub fn list_row<Msg>(
+    mut v: ui.View<Msg>,
+    key: str,
+    title: str,
+    detail: str,
+    button: str,
+    theme: ui.tokens.Theme,
+    move msg: Msg,
+) {
+    let p = palette(theme)
+    let main = v.style(ui.Style { color: .Some(p.text) })
+    let sub = v.style(ui.Style { color: .Some(p.muted), font: ui.Font.sized(12.0, ui.FACE_REGULAR) })
+    v.row(key, ui.Box { h: .Hug, min_h: TOUCH, gap: 12.0, align: .Center }) { mut v =>
+        v.col("text", ui.Box { h: .Hug, gap: 2.0 }) { mut v =>
+            v.text("title", title, main)
+            v.text("detail", detail, sub)
+        }
+        let spec = ui.kit.ButtonStyle { kind: .Secondary, size: .Lg, radius: 8.0 }
+        ui.kit.button(mut v, "button", button, spec, theme, move msg)
+    }
+}
+
+/// A minus button, a value and a plus button, for small numbers.
+pub fn stepper<Msg>(
+    mut v: ui.View<Msg>,
+    key: str,
+    label: str,
+    value: str,
+    theme: ui.tokens.Theme,
+    move less: Msg,
+    move more: Msg,
+) {
+    let main = v.style(ui.Style { color: .Some(palette(theme).text) })
+    let spec = ui.kit.ButtonStyle { kind: .Secondary, size: .Lg, radius: 8.0 }
+    v.row(key, ui.Box { h: .Hug, min_h: TOUCH, gap: 8.0, align: .Center }) { mut v =>
+        v.col("text", ui.Box { h: .Hug }) { mut v => v.text("label", "$label: $value", main) }
+        ui.kit.button(mut v, "less", "-", spec, theme, move less)
+        ui.kit.button(mut v, "more", "+", spec, theme, move more)
+    }
+}

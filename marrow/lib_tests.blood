@@ -1,0 +1,57 @@
+namespace marrow
+
+@derive(std.Json, Eq, Show)
+struct Sample {
+    ml: u64
+    name: str
+}
+
+fn sample() -> Sample { Sample { ml: 750, name: "line\nbreak" } }
+
+fn value_of(found: Loaded<Sample>) -> Option<u64> {
+    match found {
+        .Ok(s) => .Some(s.ml)
+        _ => .None
+    }
+}
+
+test "pack then unpack keeps the value" {
+    let found = unpack<Sample>(pack(sample(), 1), 1)
+    assert value_of(found) == .Some(750)
+}
+
+test "another version is reported, not decoded" {
+    match unpack<Sample>(pack(sample(), 1), 2) {
+        .OtherVersion(old) => assert old.version == 1
+        _ => assert false
+    }
+}
+
+test "damaged data is corrupt" {
+    for bad in ["", "hello", "marrow1\nx\n{}", "marrow1\n1\n{", "marrow1\n1\n{}"] {
+        assert unpack<Sample>(bad, 1) is .Corrupt
+    }
+}
+
+test "save then load, and a missing file" {
+    provide { std.sys.MemFs } {
+        assert load<Sample>("state", 1)? is .Missing
+        save("state", sample(), 1)?
+        save("state", Sample { ml: 900, name: "" }, 1)?
+        assert value_of(load<Sample>("state", 1)?) == .Some(900)
+        assert !std.sys.Fs.exists("state.tmp")?
+    }
+}
+
+test "snapshot then restore" {
+    let out: Vec<u8> = Vec.filled(256, 0u8)
+    let n = snapshot(sample(), 1, mut out)
+    assert value_of(restore<Sample>(out[0..n], 1)) == .Some(750)
+    assert restore<Sample>(out[0..0], 1) is .Missing
+}
+
+test "a small buffer is left alone" {
+    let out: Vec<u8> = Vec.filled(4, 7u8)
+    assert snapshot(sample(), 1, mut out) > 4
+    assert out[0] == 7
+}

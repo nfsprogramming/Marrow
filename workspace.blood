@@ -1,0 +1,4 @@
+Workspace {
+    members: ["marrow", "ui", "examples/*"]
+    toolchain: "0.0.26"
+}

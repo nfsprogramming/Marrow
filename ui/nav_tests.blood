@@ -1,0 +1,19 @@
+namespace marrow.ui
+
+test "push, back and select" {
+    let n = Nav {}
+    assert !n.back()
+    n.push(4)
+    n.push(4)
+    assert n.stack.len() == 1 && n.current() == .Some(4)
+    assert n.back() && n.current() == .None
+    n.push(7)
+    n.select(2)
+    assert n.tab == 2 && n.current() == .None
+}
+
+test "goal fraction stays between 0 and 1" {
+    assert fraction(0, 0) == 0.0
+    assert fraction(5, 10) == 0.5
+    assert fraction(20, 10) == 1.0
+}

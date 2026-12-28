@@ -1,0 +1,97 @@
+namespace habits
+
+const SAVE: str = "habits.marrow"
+const VERSION: u64 = 1
+const HISTORY: u64 = 1
+
+@derive(Copy, Eq) enum Msg { Tab(u64), Add(u64), Finish, History, Back, Less, More, Light }
+
+@derive(std.Json)
+struct State {
+    nav: marrow.ui.Nav = marrow.ui.Nav {}
+    today: u64 = 0
+    goal: u64 = 8
+    days: Vec<u64> = []
+    light: bool = false
+}
+
+fn draw(s: State, mut v: ui.View<Msg>) {
+    let theme: ui.tokens.Theme = if s.light { .Light } else { .Dark }
+    marrow.ui.screen(mut v, "screen", theme) { mut v =>
+        if s.nav.current() == .Some(HISTORY) {
+            marrow.ui.back_bar(mut v, "bar", "History", theme, .Back)
+            marrow.ui.content(mut v, "history") { mut v =>
+                if s.days.is_empty() {
+                    marrow.ui.stat(mut v, "none", "Finish a day to see it here", "No history", theme)
+                }
+                for i in 0..s.days.len() {
+                    v.col_ix(i, ui.Box { h: .Hug }) { mut v =>
+                        marrow.ui.goal_bar(mut v, "day", s.days[i], s.goal, "glasses", 280.0, theme)
+                    }
+                }
+            }
+        } else {
+            marrow.ui.app_bar(mut v, "bar", if s.nav.tab == 0 { "Today" } else { "Settings" }, theme)
+            marrow.ui.content(mut v, "tab") { mut v =>
+                if s.nav.tab == 0 {
+                    marrow.ui.section(mut v, "water", "WATER", theme) { mut v =>
+                        marrow.ui.stat(mut v, "count", "glasses today", "${s.today}", theme)
+                        marrow.ui.goal_bar(mut v, "goal", s.today, s.goal, "glasses", 260.0, theme)
+                    }
+                    marrow.ui.action(mut v, "add", "Add a glass", theme, .Add(1))
+                    marrow.ui.list_row(mut v, "past", "Past days", "${s.days.len()} saved", "Open", theme, .History)
+                    marrow.ui.list_row(mut v, "finish", "End the day", "Save today and start again", "Finish", theme, .Finish)
+                } else {
+                    marrow.ui.section(mut v, "prefs", "PREFERENCES", theme) { mut v =>
+                        marrow.ui.stepper(mut v, "goal", "Daily goal", "${s.goal}", theme, .Less, .More)
+                        ui.kit.switch(mut v, "light", "Light theme", s.light, .Light, theme)
+                    }
+                }
+            }
+            marrow.ui.bottom_nav(mut v, "tabs", ["Today", "Settings"], s.nav.tab, theme) { i => .Tab(i) }
+        }
+    }
+}
+
+/// State changes only. Saving is separate, so this is easy to test.
+fn apply(mut s: State, msg: Msg) {
+    match msg {
+        .Tab(i) => s.nav.select(i)
+        .Add(n) => s.today += n
+        .Finish => { s.days.push(s.today); s.today = 0 }
+        .History => s.nav.push(HISTORY)
+        .Back => { let _ = s.nav.back() }
+        .Less => if s.goal > 1 { s.goal -= 1 }
+        .More => s.goal += 1
+        .Light => s.light = !s.light
+    }
+}
+
+fn on(mut s: State, move msg: Msg, move cmds: ui.Cmds<Msg>) -> ui.Cmds<Msg> needs { std.sys.Fs } {
+    apply(mut s, msg)
+    try { marrow.save(SAVE, s, VERSION)? } catch {
+        std.sys.IoError { .. } => { let _ = dbg("habits: could not save") }
+    }
+    move cmds
+}
+
+/// `.None` means a save exists that we must not overwrite.
+fn restore() -> Option<State> needs { std.sys.Fs } {
+    try {
+        match marrow.load<State>(SAVE, VERSION)? {
+            .Missing => .Some(State {})
+            .Ok(s) => .Some(s)
+            .OtherVersion(_) => .None
+            .Corrupt => .None
+        }
+    } catch { std.sys.IoError { .. } => .None }
+}
+
+pub fn main() -> u8 {
+    let saved = provide { std.sys.SystemFs } { restore() }
+    let .Some(state) = saved else {
+        let _ = dbg("habits: habits.marrow can't be read; move it aside to start fresh")
+        return 1
+    }
+    provide { std.sys.SystemFs, ui.WindowHost } { ui.run("Habits", 360.0, 640.0, state, draw, on) }
+}
