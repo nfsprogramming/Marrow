@@ -50,7 +50,7 @@ Add these to your app's `package.blood`, then run `blood pkg lock`:
 
 ```blood
 deps: [
-    Dep { name: "bloodyfanguikit", source: .Git { url: "https://github.com/nfsprogramming/bloodyfanguikit", branch: "main" }, caps: [.Fs] },
+    Dep { name: "bloodyfanguikit", source: .Git { url: "https://github.com/nfsprogramming/bloodyfanguikit-by-BLOOD", branch: "main" }, caps: [.Fs] },
     Dep { name: "ui.tokens", source: .Blood },
     Dep {
         name: "ui"
@@ -74,7 +74,7 @@ deps: [
 
 ## Limits
 
-- On Android, the habits app keeps state only through `snapshot`, which covers Activity recreation only. State is lost when the app is closed for good.
+- On Android, the habits app saves to its private folder. Uninstalling the app deletes it, and each CI build is signed with a new test key, so installing a new build means uninstalling first.
 - `save` does not force data to disk, so a power cut may lose the latest save.
 - One writer at a time: concurrent saves share one temporary file.
 - Not encrypted. Don't store secrets.
@@ -110,7 +110,7 @@ examples/water/           water tracker with saving
 
 `examples/habits-android/build-apk.sh` builds a debug-signed arm64 APK. It needs the Android SDK (platform 35, build-tools 35.0.0), the NDK, a JDK and `zip`. The `apk` GitHub Actions workflow runs it and attaches the APK to the run.
 
-The Android host files are copied from Blood (MIT, see `examples/habits-android/android/BLOOD-LICENSE`). `native_activity.c` is changed to report the system bar heights.
+The Android host files are copied from Blood (MIT, see `examples/habits-android/android/BLOOD-LICENSE`). `native_activity.c` is changed to report the system bar heights and to run in the app's private folder, so `save` and `load` work with relative paths.
 
 ## Contributing
 

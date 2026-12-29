@@ -38,6 +38,8 @@
 #include "image_store.h"
 #include "font_assets.h"
 
+#include <unistd.h>
+
 #define BLOOD_ANDROID_LOG_TAG            "BloodAndroid"
 // Keep instance-state snapshots safely below Android's shared ~1 MiB per-process Binder
 // transaction buffer (TransactionTooLargeException); persist larger state externally under
@@ -2589,6 +2591,10 @@ BLOOD_ANDROID_EXPORT void ANativeActivity_onCreate(
     }
 
     host->activity = activity;
+    // bloodyfanguikit: relative paths in the app resolve inside its private folder.
+    if (activity->internalDataPath == NULL || chdir(activity->internalDataPath) != 0) {
+        __android_log_print(ANDROID_LOG_ERROR, BLOOD_ANDROID_LOG_TAG, "Cannot open the app data folder");
+    }
     host->ui_thread = pthread_self();
     host->looper = ALooper_forThread();
     host->choreographer = AChoreographer_getInstance();
