@@ -78,9 +78,29 @@ pub fn stepper<Msg>(
 ) {
     let main = v.style(ui.Style { color: .Some(palette(theme).text) })
     let spec = ui.kit.ButtonStyle { kind: .Secondary, size: .Lg, radius: 8.0 }
-    v.row(key, ui.Box { h: .Hug, min_h: TOUCH, gap: 8.0, align: .Center }) { mut v =>
+    v.row(key, ui.Box { h: .Hug, min_h: TOUCH, gap: 8.0, align: .Center, pad: ui.Insets.xy(16.0, 0.0) }) { mut v =>
         v.col("text", ui.Box { h: .Hug }) { mut v => v.text("label", "$label: $value", main) }
         ui.kit.button(mut v, "less", "-", spec, theme, move less)
         ui.kit.button(mut v, "more", "+", spec, theme, move more)
+    }
+}
+
+/// Keeps `body` clear of the phone's status bar (`top` points) and gesture bar
+/// (`bottom` points). The top strip stays dark so white status icons remain
+/// readable in the light theme.
+pub fn safe_area<Msg>(
+    mut v: ui.View<Msg>,
+    key: str,
+    top: f32,
+    bottom: f32,
+    theme: ui.tokens.Theme,
+    body: |mut ui.View<Msg>| -> (),
+) {
+    let bg = v.style(ui.Style { bg: .Some(palette(theme).bg) })
+    let bar = v.style(ui.Style { bg: .Some(palette(.Dark).bg) })
+    v.col(key, ui.Box { h: .Fill, style: bg }) { mut v =>
+        v.rect("top", ui.Box { h: .Fixed(top), style: bar })
+        v.col("body", ui.Box { h: .Fill }, body)
+        v.rect("bottom", ui.Box { h: .Fixed(bottom), style: bg })
     }
 }

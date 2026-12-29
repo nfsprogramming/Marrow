@@ -24,7 +24,7 @@ pub fn draw(s: State, mut v: ui.View<Msg>) {
                 }
                 for i in 0..s.days.len() {
                     v.col_ix(i, ui.Box { h: .Hug }) { mut v =>
-                        bloodyfanguikit.goal_bar(mut v, "day", s.days[i], s.goal, "glasses", 280.0, theme)
+                        bloodyfanguikit.goal_bar(mut v, "day", s.days[i], s.goal, "glasses, day ${i + 1}", v.vp().w - 32.0, theme)
                     }
                 }
             }
@@ -34,7 +34,7 @@ pub fn draw(s: State, mut v: ui.View<Msg>) {
                 if s.nav.tab == 0 {
                     bloodyfanguikit.section(mut v, "water", "WATER", theme) { mut v =>
                         bloodyfanguikit.stat(mut v, "count", "glasses today", "${s.today}", theme)
-                        bloodyfanguikit.goal_bar(mut v, "goal", s.today, s.goal, "glasses", 260.0, theme)
+                        bloodyfanguikit.goal_bar(mut v, "goal", s.today, s.goal, "glasses", v.vp().w - 64.0, theme)
                     }
                     bloodyfanguikit.action(mut v, "add", "Add a glass", theme, .Add(1))
                     bloodyfanguikit.list_row(mut v, "past", "Past days", "${s.days.len()} saved", "Open", theme, .History)
