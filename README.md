@@ -12,6 +12,10 @@ A mobile-style UI toolkit for [Blood](https://github.com/anomalyco/blood) apps, 
 | `Nav` | Tabs plus a stack of screens (`select`, `push`, `back`, `current`) |
 | `section`, `stat`, `goal_bar` | Card, large number, progress toward a goal |
 | `action`, `list_row`, `stepper` | Main button, list row, minus and plus control |
+| `button` | 48-point button in `Primary`, `Secondary` or `Ghost` |
+| `confirm_panel` | Asks before an action, with the buttons near the thumb |
+| `bar_chart` | Bars for the newest 7 values against a goal |
+| `days_met`, `streak`, `best` | History numbers |
 | `safe_area` | Keeps content clear of the phone's status and gesture bars |
 
 For switches, dialogs, sliders, toasts and more, use `ui.kit` directly.

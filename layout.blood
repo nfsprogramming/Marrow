@@ -55,10 +55,9 @@ pub fn bottom_nav<Msg>(
     let bar = v.style(ui.Style { bg: .Some(p.surface) })
     v.row(key, ui.Box { h: .Fixed(64.0), style: bar, align: .Center, justify: .SpaceEvenly }) { mut v =>
         for i in 0..labels.len() {
-            let kind: ui.kit.ButtonKind = if i == active { .Primary } else { .Ghost }
-            let spec = ui.kit.ButtonStyle { kind, size: .Lg, radius: 20.0 }
+            let tone: Tone = if i == active { .Primary } else { .Ghost }
             v.col_ix(i, ui.Box { w: .Hug, h: .Fixed(TOUCH), justify: .Center }) { mut v =>
-                ui.kit.button(mut v, "tab", labels[i], spec, theme, pick(i))
+                button(mut v, "tab", labels[i], tone, false, theme, pick(i))
             }
         }
     }

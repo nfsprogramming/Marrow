@@ -63,3 +63,32 @@ test "content stays clear of the system bars" {
     let .Some(r) = w.rect_of(body) else { assert false; return }
     assert r.y == 36.0 && r.y + r.h == 616.0
 }
+
+test "ending the day asks first, and Back cancels" {
+    let s = State {}
+    apply(mut s, .Add(2))
+    apply(mut s, .AskFinish)
+    assert back(mut s)
+    assert s.today == 2 && s.days.is_empty() && !back(mut s)
+    apply(mut s, .AskFinish)
+    let w = ui.Scene.open<Msg>(256, 360.0, 640.0)
+    let shell = ui.Window.headless(.Dark)
+    let text = ui.OutlineText {}
+    let _ = w.step_with(s, mut shell, text, draw)
+    let yes = ui.key("screen").child("end").child("yes")
+    let .Some(r) = w.rect_of(yes) else { assert false; return }
+    assert r.h >= 48.0 && r.y + r.h <= 640.0
+    let x = r.x + r.w / 2.0
+    let y = r.y + r.h / 2.0
+    w.input_with(mut s, .Down { x, y }, draw, test_on)
+    w.input_with(mut s, .Up { x, y }, draw, test_on)
+    assert s.today == 0 && s.days.len() == 1 && s.asking == 0
+}
+
+test "a save from the previous version still opens" {
+    provide { std.sys.MemFs } {
+        std.sys.write_text(SAVE, "bfui1\n1\n{\"nav\":{\"tab\":0,\"stack\":[]},\"today\":4,\"goal\":8,\"days\":[2],\"light\":false}")?
+        let .Some(s) = open_saved() else { assert false; return }
+        assert s.today == 4 && s.asking == 0
+    }
+}

@@ -39,8 +39,7 @@ pub fn goal_bar<Msg>(mut v: ui.View<Msg>, key: str, done: u64, goal: u64, unit: 
 
 /// Full-width primary button for the main action on a screen.
 pub fn action<Msg>(mut v: ui.View<Msg>, key: str, label: str, theme: ui.tokens.Theme, move msg: Msg) {
-    let spec = ui.kit.ButtonStyle { kind: .Primary, size: .Lg, radius: 12.0, fill: true }
-    ui.kit.button(mut v, key, label, spec, theme, move msg)
+    button(mut v, key, label, .Primary, true, theme, move msg)
 }
 
 /// A list row with a title, a detail line and one button on the right.
@@ -61,8 +60,7 @@ pub fn list_row<Msg>(
             v.text("title", title, main)
             v.text("detail", detail, sub)
         }
-        let spec = ui.kit.ButtonStyle { kind: .Secondary, size: .Lg, radius: 8.0 }
-        ui.kit.button(mut v, "button", button, spec, theme, move msg)
+        bloodyfanguikit.button(mut v, "button", button, .Secondary, false, theme, move msg)
     }
 }
 
@@ -77,11 +75,10 @@ pub fn stepper<Msg>(
     move more: Msg,
 ) {
     let main = v.style(ui.Style { color: .Some(palette(theme).text) })
-    let spec = ui.kit.ButtonStyle { kind: .Secondary, size: .Lg, radius: 8.0 }
     v.row(key, ui.Box { h: .Hug, min_h: TOUCH, gap: 8.0, align: .Center, pad: ui.Insets.xy(16.0, 0.0) }) { mut v =>
         v.col("text", ui.Box { h: .Hug }) { mut v => v.text("label", "$label: $value", main) }
-        ui.kit.button(mut v, "less", "-", spec, theme, move less)
-        ui.kit.button(mut v, "more", "+", spec, theme, move more)
+        button(mut v, "less", "-", .Secondary, false, theme, move less)
+        button(mut v, "more", "+", .Secondary, false, theme, move more)
     }
 }
 

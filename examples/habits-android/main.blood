@@ -93,7 +93,7 @@ pub fn blood_android_event(
             app.surface.inner.window.invalidate()
             return ui.android.Surface.requests(app.surface, 0u32, true)
         }
-        if kind == ui.engine.EV_KEY && a == KEY_ESCAPE && app.state.nav.back() {
+        if kind == ui.engine.EV_KEY && a == KEY_ESCAPE && habits_core.back(mut app.state) {
             app.surface.inner.window.invalidate()
             provide { std.sys.SystemFs } { save_changes(mut app) }
             return ui.android.Surface.requests(app.surface, 0u32, true) | REQ_HANDLED

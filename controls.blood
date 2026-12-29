@@ -1,0 +1,49 @@
+namespace bloodyfanguikit
+
+pub enum Tone { Primary, Secondary, Ghost }
+
+/// A button `TOUCH` points tall. `fill` stretches it across the available width.
+pub fn button<Msg>(mut v: ui.View<Msg>, key: str, label: str, tone: Tone, fill: bool, theme: ui.tokens.Theme, move msg: Msg) {
+    let p = palette(theme)
+    let accent = palette(theme).accent
+    let (bg, fg) = match tone {
+        .Primary => (accent, ui.Color.from_rgb(0xffffffu32, 1.0))
+        .Secondary => (p.surface, p.text)
+        .Ghost => (ui.Color.clear(), p.text)
+    }
+    let id = v.scope_id().child(key)
+    let st = v.style(ui.Style {
+        font: ui.Font.aligned(15.0, ui.FACE_MEDIUM, .Center)
+        bg: .Some(bg)
+        pressed_bg: .Some(accent.with_alpha(0.55))
+        color: .Some(fg)
+        radius: 12.0
+        pad: ui.Insets.xy(18.0, 14.0)
+        focus_for: id
+    })
+    let w: ui.Sizing = if fill { .Fill } else { .Hug }
+    v.button_box(key, label, w, .Fixed(TOUCH), st, move msg)
+}
+
+/// A full-height question with a confirm button and "Cancel", placed near the
+/// thumb. Draw it in place of the screen content while you are asking.
+pub fn confirm_panel<Msg>(
+    mut v: ui.View<Msg>,
+    key: str,
+    title: str,
+    message: str,
+    confirm: str,
+    theme: ui.tokens.Theme,
+    move yes: Msg,
+    move no: Msg,
+) {
+    let p = palette(theme)
+    let big = v.style(ui.Style { color: .Some(p.text), font: ui.Font.sized(22.0, ui.FACE_SEMIBOLD) })
+    let muted = v.style(ui.Style { color: .Some(p.muted) })
+    v.col(key, ui.Box { h: .Fill, gap: 12.0, pad: ui.Insets.all(24.0), justify: .End }) { mut v =>
+        v.text("title", title, big)
+        v.text("message", message, muted)
+        button(mut v, "yes", confirm, .Primary, true, theme, move yes)
+        button(mut v, "no", "Cancel", .Ghost, true, theme, move no)
+    }
+}
