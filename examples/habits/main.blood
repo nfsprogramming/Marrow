@@ -1,30 +1,13 @@
 namespace habits
 
-const SAVE: str = "habits.bfui"
-const VERSION: u64 = 1
-
 fn on(mut s: habits_core.State, move msg: habits_core.Msg, move cmds: ui.Cmds<habits_core.Msg>) -> ui.Cmds<habits_core.Msg> needs { std.sys.Fs } {
     habits_core.apply(mut s, msg)
-    try { bloodyfanguikit.save(SAVE, s, VERSION)? } catch {
-        std.sys.IoError { .. } => { let _ = dbg("habits: could not save") }
-    }
+    if !habits_core.store(s) { let _ = dbg("habits: could not save") }
     move cmds
 }
 
-/// `.None` means a save exists that we must not overwrite.
-fn restore() -> Option<habits_core.State> needs { std.sys.Fs } {
-    try {
-        match bloodyfanguikit.load<habits_core.State>(SAVE, VERSION)? {
-            .Missing => .Some(habits_core.State {})
-            .Ok(s) => .Some(s)
-            .OtherVersion(_) => .None
-            .Corrupt => .None
-        }
-    } catch { std.sys.IoError { .. } => .None }
-}
-
 pub fn main() -> u8 {
-    let saved = provide { std.sys.SystemFs } { restore() }
+    let saved = provide { std.sys.SystemFs } { habits_core.open_saved() }
     let .Some(state) = saved else {
         let _ = dbg("habits: habits.bfui can't be read; move it aside to start fresh")
         return 1
