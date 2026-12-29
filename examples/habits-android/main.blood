@@ -4,6 +4,20 @@ struct App {
     state: habits_core.State
     surface: ui.android.Surface<habits_core.Msg>
     dirty: bool = false
+    top: f32 = 0.0
+    bottom: f32 = 0.0
+}
+
+/// Sent by the patched host with the system bar heights, in 1/16 dp.
+const EV_BARS: u32 = 200
+/// Android's Back button or gesture arrives as this key.
+const KEY_ESCAPE: i32 = 27
+/// Tells the host the app used the key, so Android should not close it.
+const REQ_HANDLED: u32 = 8
+
+fn framed(s: habits_core.State, mut v: ui.View<habits_core.Msg>, top: f32, bottom: f32) {
+    let theme: ui.tokens.Theme = if s.light { .Light } else { .Dark }
+    bloodyfanguikit.safe_area(mut v, "safe", top, bottom, theme) { mut v => habits_core.draw(s, mut v) }
 }
 
 fn on(mut s: habits_core.State, move msg: habits_core.Msg, move cmds: ui.Cmds<habits_core.Msg>) -> ui.Cmds<habits_core.Msg> {
@@ -49,12 +63,24 @@ pub fn blood_android_event(
     let _ = text
     let ev = ui.engine.HostEvent { kind, mods, a, b, t_ns: now_ns }
     let result = std.hot.try_with_box_mut<App, u32>(handle) { mut app =>
+        if kind == EV_BARS {
+            app.top = a.to_f32() / 16.0
+            app.bottom = b.to_f32() / 16.0
+            app.surface.inner.window.invalidate()
+            return ui.android.Surface.requests(app.surface, 0u32, true)
+        }
+        if kind == ui.engine.EV_KEY && a == KEY_ESCAPE && app.state.nav.back() {
+            app.surface.inner.window.invalidate()
+            return ui.android.Surface.requests(app.surface, 0u32, true) | REQ_HANDLED
+        }
+        let top = app.top
+        let bottom = app.bottom
         if kind != ui.engine.EV_TICK { app.dirty = true }
         app.surface.inner.window.prefer(if reduce_motion { .Reduced } else { .Full })
-        ui.android.route_with(mut app.surface.inner.window, mut app.state, ev, habits_core.draw, on)
+        ui.android.route_with(mut app.surface.inner.window, mut app.state, ev, { s, mut v => framed(s, mut v, top, bottom) }, on)
         if kind == ui.engine.EV_TICK {
             provide { ui.WindowHost } {
-                ui.android.Surface.frame_with(mut app.surface, app.state, handle, habits_core.draw)
+                ui.android.Surface.frame_with(mut app.surface, app.state, handle) { s, mut v => framed(s, mut v, top, bottom) }
             }
         }
         let dirty = app.dirty

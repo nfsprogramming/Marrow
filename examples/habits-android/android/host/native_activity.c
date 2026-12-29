@@ -694,6 +694,44 @@ static JNIEnv *blood_android_jni_env(ANativeActivity *activity, bool *attached) 
     return env;
 }
 
+// bloodyfanguikit: height in pixels of an Android system dimension such as
+// "status_bar_height", or 0 when it cannot be read.
+static int32_t bfui_system_dimen_px(ANativeActivity *activity, const char *name) {
+    bool attached = false;
+    JNIEnv *env = blood_android_jni_env(activity, &attached);
+    if (env == NULL) return 0;
+    int32_t px = 0;
+    if ((*env)->PushLocalFrame(env, 8) == 0) {
+        jclass activity_class = (*env)->GetObjectClass(env, activity->clazz);
+        jmethodID get_resources = (*env)->GetMethodID(
+            env, activity_class, "getResources", "()Landroid/content/res/Resources;");
+        jobject resources = get_resources != NULL
+            ? (*env)->CallObjectMethod(env, activity->clazz, get_resources) : NULL;
+        if (!(*env)->ExceptionCheck(env) && resources != NULL) {
+            jclass resources_class = (*env)->GetObjectClass(env, resources);
+            jmethodID get_id = (*env)->GetMethodID(env, resources_class, "getIdentifier",
+                "(Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;)I");
+            jmethodID get_px = (*env)->GetMethodID(env, resources_class, "getDimensionPixelSize", "(I)I");
+            jstring j_name = (*env)->NewStringUTF(env, name);
+            jstring j_type = (*env)->NewStringUTF(env, "dimen");
+            jstring j_package = (*env)->NewStringUTF(env, "android");
+            if (get_id != NULL && get_px != NULL && j_name != NULL && j_type != NULL && j_package != NULL) {
+                jint id = (*env)->CallIntMethod(env, resources, get_id, j_name, j_type, j_package);
+                if (!(*env)->ExceptionCheck(env) && id > 0) {
+                    px = (*env)->CallIntMethod(env, resources, get_px, id);
+                }
+            }
+        }
+        if ((*env)->ExceptionCheck(env)) {
+            (*env)->ExceptionClear(env);
+            px = 0;
+        }
+        (void)(*env)->PopLocalFrame(env, NULL);
+    }
+    if (attached) (void)(*activity->vm)->DetachCurrentThread(activity->vm);
+    return px;
+}
+
 // NativeActivity's content view is not the input method's served view. Request the IME
 // on the window DecorView instead, and use its window token when hiding.
 static bool blood_android_jni_keyboard(ANativeActivity *activity, JNIEnv *env, bool show) {
@@ -1248,6 +1286,19 @@ static void blood_android_configure_window_pinned(BloodAndroidHost *host, bool f
             NULL,
             0,
             true);
+        if (!host->destroyed && !host->trapped && host->activity != NULL) {
+            // bloodyfanguikit: tell the app how tall the system bars are (kind 200).
+            (void)blood_android_dispatch_pinned(
+                host,
+                200u,
+                0u,
+                blood_android_fixed16_px((float)bfui_system_dimen_px(host->activity, "status_bar_height"), scale),
+                blood_android_fixed16_px((float)bfui_system_dimen_px(host->activity, "navigation_bar_height"), scale),
+                blood_android_mono_ns(),
+                NULL,
+                0,
+                true);
+        }
     }
     ANativeWindow_release(win);
     return;

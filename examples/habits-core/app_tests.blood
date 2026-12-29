@@ -49,3 +49,17 @@ test "tapping the add button works" {
     w.input_with(mut s, .Up { x, y }, draw, test_on)
     assert s.today == 1
 }
+
+fn framed(s: State, mut v: ui.View<Msg>) {
+    bloodyfanguikit.safe_area(mut v, "safe", 36.0, 24.0, .Dark) { mut v => draw(s, mut v) }
+}
+
+test "content stays clear of the system bars" {
+    let w = ui.Scene.open<Msg>(256, 360.0, 640.0)
+    let shell = ui.Window.headless(.Dark)
+    let text = ui.OutlineText {}
+    let _ = w.step_with(State {}, mut shell, text, framed)
+    let body = ui.key("safe").child("body")
+    let .Some(r) = w.rect_of(body) else { assert false; return }
+    assert r.y == 36.0 && r.y + r.h == 616.0
+}

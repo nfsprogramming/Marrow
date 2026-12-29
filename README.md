@@ -12,6 +12,7 @@ A mobile-style UI toolkit for [Blood](https://github.com/anomalyco/blood) apps, 
 | `Nav` | Tabs plus a stack of screens (`select`, `push`, `back`, `current`) |
 | `section`, `stat`, `goal_bar` | Card, large number, progress toward a goal |
 | `action`, `list_row`, `stepper` | Main button, list row, minus and plus control |
+| `safe_area` | Keeps content clear of the phone's status and gesture bars |
 
 For switches, dialogs, sliders, toasts and more, use `ui.kit` directly.
 
@@ -77,7 +78,7 @@ deps: [
 - `save` does not force data to disk, so a power cut may lose the latest save.
 - One writer at a time: concurrent saves share one temporary file.
 - Not encrypted. Don't store secrets.
-- Tested with Blood 0.0.26 on Linux, using headless layout tests. Not yet viewed in a real window or on a phone.
+- Tested with Blood 0.0.26 on Linux, using headless layout tests. The Android app has been viewed on one phone; no desktop window has been viewed.
 - Buttons come from `ui.kit` and are 40 pt tall, under Android's 48 dp guideline.
 - No notifications or permissions yet.
 
@@ -109,7 +110,7 @@ examples/water/           water tracker with saving
 
 `examples/habits-android/build-apk.sh` builds a debug-signed arm64 APK. It needs the Android SDK (platform 35, build-tools 35.0.0), the NDK, a JDK and `zip`. The `apk` GitHub Actions workflow runs it and attaches the APK to the run.
 
-The Android host files are copied from Blood (MIT, see `examples/habits-android/android/BLOOD-LICENSE`).
+The Android host files are copied from Blood (MIT, see `examples/habits-android/android/BLOOD-LICENSE`). `native_activity.c` is changed to report the system bar heights.
 
 ## Contributing
 
