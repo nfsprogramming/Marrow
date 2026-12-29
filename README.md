@@ -40,6 +40,15 @@ match bloodyfanguikit.load<State>("state.bfui", 1)? {
 
 The `match` is a sketch: the four functions in it are yours.
 
+## Start a new app
+
+```sh
+./new-app.sh notes com.yourname.notes
+blood pkg lock && blood test
+```
+
+This creates `examples/notes-core` (screens and saving), `examples/notes` (desktop) and `examples/notes-android`. The package id is optional.
+
 ## Capabilities
 
 `caps: [.Fs]`: file access, for `save` and `load`. It depends on Blood's `ui`, which contains native code (FFI).

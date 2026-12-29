@@ -1,0 +1,50 @@
+namespace habits_core
+
+const ABOUT: u64 = 1
+
+@derive(Copy, Eq) pub enum Msg { Add, Reset, Light, About, Back }
+
+@derive(std.Json)
+pub struct State {
+    pub nav: bloodyfanguikit.Nav = bloodyfanguikit.Nav {}
+    pub count: u64 = 0
+    pub light: bool = false
+}
+
+pub fn draw(s: State, mut v: ui.View<Msg>) {
+    let theme: ui.tokens.Theme = if s.light { .Light } else { .Dark }
+    bloodyfanguikit.screen(mut v, "screen", theme) { mut v =>
+        if s.nav.current() == .Some(ABOUT) {
+            bloodyfanguikit.back_bar(mut v, "bar", "About", theme, .Back)
+            bloodyfanguikit.content(mut v, "about") { mut v =>
+                v.text("made", "Made with bloodyfanguikit", ui.StyleId.none())
+            }
+        } else {
+            bloodyfanguikit.app_bar(mut v, "bar", "Habits", theme)
+            bloodyfanguikit.content(mut v, "home") { mut v =>
+                bloodyfanguikit.section(mut v, "counter", "COUNTER", theme) { mut v =>
+                    bloodyfanguikit.stat(mut v, "count", "taps", "${s.count}", theme)
+                }
+                bloodyfanguikit.action(mut v, "add", "Add one", theme, .Add)
+                bloodyfanguikit.button(mut v, "reset", "Reset", .Secondary, true, theme, .Reset)
+                bloodyfanguikit.button(mut v, "about", "About", .Ghost, true, theme, .About)
+                ui.kit.switch(mut v, "light", "Light theme", s.light, .Light, theme)
+            }
+        }
+    }
+}
+
+/// Closes a screen. Returns false if there was nothing to close.
+pub fn back(mut s: State) -> bool {
+    s.nav.back()
+}
+
+pub fn apply(mut s: State, msg: Msg) {
+    match msg {
+        .Add => s.count += 1
+        .Reset => s.count = 0
+        .Light => s.light = !s.light
+        .About => s.nav.push(ABOUT)
+        .Back => { let _ = back(mut s) }
+    }
+}

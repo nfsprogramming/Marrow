@@ -25,6 +25,13 @@ jobs:
           "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-35" "build-tools;35.0.0" >/dev/null
           export ANDROID_NDK_HOME="${ANDROID_NDK_HOME:-$ANDROID_NDK_LATEST_HOME}"
           examples/habits-android/build-apk.sh
+      - name: Check that a generated app builds
+        run: |
+          ./new-app.sh demo
+          blood pkg lock
+          blood check
+          blood test
+          examples/demo-android/build-apk.sh
       - uses: actions/upload-artifact@v4
         with:
           name: habits-debug-apk
