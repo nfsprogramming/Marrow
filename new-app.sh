@@ -35,7 +35,7 @@ rename examples/habits-core/store.blood "$core/store.blood"
 rename examples/habits-core/package.blood "$core/package.blood"
 rename examples/habits/main.blood "$desk/main.blood"
 rename examples/habits/package.blood "$desk/package.blood"
-cp -R examples/habits-android/android examples/habits-android/mac examples/habits-android/*.h "$droid/"
+cp -R examples/habits-android/android examples/habits-android/mac examples/habits-android/res examples/habits-android/*.h "$droid/"
 for f in main.blood package.blood build-apk.sh AndroidManifest.xml; do
   rename "examples/habits-android/$f" "$droid/$f"
 done

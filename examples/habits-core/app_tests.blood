@@ -117,3 +117,12 @@ test "the habit switcher fits a small phone" {
     apply(mut s, .Pick(1))
     check_fits(s, [row, ui.key("screen").child("tab").child("add")])
 }
+
+test "today's status line" {
+    let s = State {}
+    assert status(s) == "8 to go"
+    apply(mut s, .Add(8))
+    assert status(s) == "Goal reached. Streak: 1"
+    apply(mut s, .Finish)
+    assert status(s) == "8 to go. Streak: 1"
+}

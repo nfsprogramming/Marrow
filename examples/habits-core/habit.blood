@@ -31,3 +31,10 @@ fn switch_to(mut s: State, i: u64) {
     s.days = next
     s.picked = i
 }
+
+/// What is left today, and the run of finished days that reached the goal.
+fn status(s: State) -> str {
+    let run = bloodyfanguikit.streak(s.days, s.goal) + if s.today >= s.goal { 1 } else { 0 }
+    let left = if s.today >= s.goal { "Goal reached" } else { "${s.goal - s.today} to go" }
+    if run == 0 { left } else { "$left. Streak: $run" }
+}

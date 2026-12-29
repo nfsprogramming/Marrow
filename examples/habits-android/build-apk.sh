@@ -13,7 +13,8 @@ rm -rf build
 mkdir -p build/lib/arm64-v8a
 blood build habits_android.main --release --emit cdylib --target android-arm64 -o build/lib/arm64-v8a/libhabits.so
 
-"$tools/aapt2" link --manifest AndroidManifest.xml -I "$jar" -o build/unaligned.apk
+"$tools/aapt2" compile --dir res -o build/res.zip
+"$tools/aapt2" link --manifest AndroidManifest.xml -I "$jar" -o build/unaligned.apk build/res.zip
 (cd build && zip -q -0 unaligned.apk lib/arm64-v8a/libhabits.so)
 "$tools/zipalign" -P 16 -f 4 build/unaligned.apk build/aligned.apk
 

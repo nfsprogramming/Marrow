@@ -1,12 +1,13 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     package="com.nfsprogramming.bloodyfang.habits"
-    android:versionCode="5"
-    android:versionName="0.7.0">
+    android:versionCode="6"
+    android:versionName="0.8.0">
     <uses-sdk android:minSdkVersion="28" android:targetSdkVersion="35" />
     <uses-feature android:name="android.hardware.vulkan.version" android:required="true" android:version="0x401000" />
     <application
         android:label="Habits"
+        android:icon="@mipmap/ic_launcher"
         android:hasCode="false"
         android:extractNativeLibs="false"
         android:theme="@android:style/Theme.Material.NoActionBar"

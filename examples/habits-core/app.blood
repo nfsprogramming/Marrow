@@ -59,6 +59,7 @@ pub fn draw(s: State, mut v: ui.View<Msg>) {
                     bloodyfanguikit.section(mut v, "water", name(s.picked), theme) { mut v =>
                         bloodyfanguikit.stat(mut v, "count", "${unit(s.picked)} today", "${s.today}", theme)
                         bloodyfanguikit.goal_bar(mut v, "goal", s.today, s.goal, unit(s.picked), v.vp().w - 64.0, theme)
+                        v.text("status", status(s), ui.StyleId.none())
                     }
                     bloodyfanguikit.action(mut v, "add", add_label(s.picked), theme, .Add(step(s.picked)))
                     if s.today > 0 {
