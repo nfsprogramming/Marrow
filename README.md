@@ -50,7 +50,7 @@ Add these to your app's `package.blood`, then run `blood pkg lock`:
 
 ```blood
 deps: [
-    Dep { name: "bloodyfanguikit", source: .Git { url: "https://github.com/nfsprogramming/bloodyfanguikit", branch: "main" }, caps: [.Fs] },
+    Dep { name: "bloodyfanguikit", source: .Git { url: "https://github.com/nfsprogramming/bloodyfanguikit-by-BLOOD", branch: "main" }, caps: [.Fs] },
     Dep { name: "ui.tokens", source: .Blood },
     Dep {
         name: "ui"
