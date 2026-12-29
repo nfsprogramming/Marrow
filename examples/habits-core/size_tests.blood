@@ -1,0 +1,52 @@
+namespace habits_core
+
+/// Every listed button must be at least 48 x 48 points and inside the screen's
+/// width, on a small, a common and a large phone.
+fn check_targets(s: State, ids: [ui.Id]) {
+    for size in [(320.0f32, 568.0f32), (360.0, 640.0), (412.0, 915.0)] {
+        let w = ui.Scene.open<Msg>(512, size.0, size.1)
+        let shell = ui.Window.headless(.Dark)
+        let text = ui.OutlineText {}
+        let _ = w.step_with(s, mut shell, text, draw)
+        for i in 0..ids.len() {
+            let .Some(r) = w.rect_of(ids[i]) else { assert false; return }
+            assert r.w >= 48.0 && r.h >= 48.0 && r.x >= 0.0 && r.x + r.w <= size.0
+        }
+    }
+}
+
+test "home buttons are big enough on every phone size" {
+    let s = State {}
+    apply(mut s, .Add(999999))
+    let tab = ui.key("screen").child("tab")
+    let row = tab.child("habit")
+    check_targets(s, [
+        row.index(0).child("choice"), row.index(1).child("choice"), row.index(2).child("choice"),
+        tab.child("add"), tab.child("undo"), tab.child("past").child("button"), tab.child("finish").child("button"),
+    ])
+}
+
+test "settings and back buttons are big enough" {
+    let tab = ui.key("screen").child("tab")
+    let s = State {}
+    apply(mut s, .Tab(1))
+    let goal = tab.child("prefs").child("goal")
+    check_targets(s, [goal.child("less"), goal.child("more")])
+    let h = State {}
+    apply(mut h, .History)
+    check_targets(h, [ui.key("screen").child("bar").child("back")])
+}
+
+test "a long history lists only the newest days and keeps the rest" {
+    let s = State {}
+    for i in 0..40 { apply(mut s, .Finish) }
+    apply(mut s, .History)
+    let w = ui.Scene.open<Msg>(512, 360.0, 640.0)
+    let shell = ui.Window.headless(.Dark)
+    let text = ui.OutlineText {}
+    let _ = w.step_with(s, mut shell, text, draw)
+    let list = ui.key("screen").child("history")
+    assert w.rect_of(list.index(29).child("day")) is .Some(_)
+    assert w.rect_of(list.index(30).child("day")) is .None
+    assert s.days.len() == 40
+}

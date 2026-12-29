@@ -1,0 +1,44 @@
+namespace bloodyfanguikit
+
+/// How many entries reach `goal`.
+pub fn days_met(values: [u64], goal: u64) -> u64 {
+    let n = 0u64
+    for i in 0..values.len() {
+        if values[i] >= goal { n += 1 }
+    }
+    n
+}
+
+/// How many entries in a row, counting back from the newest, reach `goal`.
+pub fn streak(values: [u64], goal: u64) -> u64 {
+    let n = 0u64
+    while n < values.len() && values[values.len() - 1 - n] >= goal { n += 1 }
+    n
+}
+
+/// The largest entry, or 0 when there are none.
+pub fn best(values: [u64]) -> u64 {
+    let top = 0u64
+    for i in 0..values.len() {
+        if values[i] > top { top = values[i] }
+    }
+    top
+}
+
+/// Bars for the newest 7 entries, oldest on the left. Bars that reach `goal`
+/// use the accent color.
+pub fn bar_chart<Msg>(mut v: ui.View<Msg>, key: str, values: [u64], goal: u64, height: f32, theme: ui.tokens.Theme) {
+    let accent = palette(theme).accent
+    let top = if best(values) > goal { best(values) } else { goal }
+    let start = if values.len() > 7 { values.len() - 7 } else { 0 }
+    let met = v.style(ui.Style { bg: .Some(accent), radius: 6.0 })
+    let short = v.style(ui.Style { bg: .Some(accent.with_alpha(0.4)), radius: 6.0 })
+    v.row(key, ui.Box { h: .Fixed(height), gap: 8.0, align: .End }) { mut v =>
+        for i in start..values.len() {
+            let h = height * fraction(values[i], top)
+            v.col_ix(i, ui.Box { h: .Hug }) { mut v =>
+                v.rect("bar", ui.Box { h: .Fixed(if h < 4.0 { 4.0 } else { h }), style: if values[i] >= goal { met } else { short } })
+            }
+        }
+    }
+}

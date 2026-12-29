@@ -1,0 +1,21 @@
+namespace habits_core
+
+test "a day of use survives a restart" {
+    provide { std.sys.MemFs } {
+        let s = State {}
+        apply(mut s, .Add(3))
+        apply(mut s, .Finish)
+        apply(mut s, .History)
+        assert store(s)
+        let .Some(back) = open_saved() else { assert false; return }
+        assert back.today == 0 && back.days.len() == 1 && back.days[0] == 3
+        assert back.nav.current() == .Some(1)
+    }
+}
+
+test "a damaged save is not opened" {
+    provide { std.sys.MemFs } {
+        std.sys.write_text(SAVE, "damaged")?
+        assert open_saved() is .None
+    }
+}

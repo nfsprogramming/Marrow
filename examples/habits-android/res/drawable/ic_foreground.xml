@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Three rising bars. Change this file and values/colors.xml for your own icon. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <path android:fillColor="#7FB4FF" android:pathData="M33,60h10v18h-10z" />
+    <path android:fillColor="#B7D4FF" android:pathData="M49,46h10v32h-10z" />
+    <path android:fillColor="#FFFFFF" android:pathData="M65,32h10v46h-10z" />
+</vector>

@@ -1,0 +1,10 @@
+namespace bloodyfanguikit
+
+test "history numbers" {
+    let days: Vec<u64> = [8, 3, 9, 8]
+    assert days_met(days, 8) == 3
+    assert streak(days, 8) == 2
+    assert best(days) == 9
+    let none: Vec<u64> = []
+    assert streak(none, 8) == 0 && best(none) == 0
+}
