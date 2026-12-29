@@ -1,6 +1,8 @@
 namespace habits_core
 
 const HISTORY: u64 = 1
+/// Older days stay saved and count in the totals; only the list is shortened.
+const LISTED: u64 = 30
 
 @derive(Copy, Eq) pub enum Msg { Tab(u64), Add(u64), Finish, History, Back, Less, More, Light, Undo, AskFinish, AskClear, Clear, Cancel, Pick(u64) }
 
@@ -40,9 +42,12 @@ pub fn draw(s: State, mut v: ui.View<Msg>) {
                     }
                     bloodyfanguikit.button(mut v, "clear", "Clear history", .Secondary, true, theme, .AskClear)
                 }
-                for i in 0..s.days.len() {
+                let shown = if s.days.len() < LISTED { s.days.len() } else { LISTED }
+                for i in 0..shown {
+                    // Newest first.
+                    let day = s.days.len() - 1 - i
                     v.col_ix(i, ui.Box { h: .Hug }) { mut v =>
-                        bloodyfanguikit.goal_bar(mut v, "day", s.days[i], s.goal, "${unit(s.picked)}, day ${i + 1}", v.vp().w - 32.0, theme)
+                        bloodyfanguikit.goal_bar(mut v, "day", s.days[day], s.goal, "${unit(s.picked)}, day ${day + 1}", v.vp().w - 32.0, theme)
                     }
                 }
             }
