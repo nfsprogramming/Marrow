@@ -92,3 +92,28 @@ test "a save from the previous version still opens" {
         assert s.today == 4 && s.asking == 0
     }
 }
+
+test "each habit keeps its own numbers, also after a restart" {
+    provide { std.sys.MemFs } {
+        let s = State {}
+        apply(mut s, .Add(3))
+        apply(mut s, .Pick(1))
+        assert s.today == 0 && s.goal == 30
+        apply(mut s, .Add(10))
+        apply(mut s, .Finish)
+        apply(mut s, .Pick(0))
+        assert s.today == 3 && s.goal == 8 && s.days.is_empty()
+        assert store(s)
+        let .Some(back) = open_saved() else { assert false; return }
+        apply(mut back, .Pick(1))
+        assert back.days.len() == 1 && back.days[0] == 10 && back.today == 0
+    }
+}
+
+test "the habit switcher fits a small phone" {
+    let row = ui.key("screen").child("tab").child("habit")
+    check_fits(State {}, [row])
+    let s = State {}
+    apply(mut s, .Pick(1))
+    check_fits(s, [row, ui.key("screen").child("tab").child("add")])
+}

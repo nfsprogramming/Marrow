@@ -13,6 +13,7 @@ A mobile-style UI toolkit for [Blood](https://github.com/anomalyco/blood) apps, 
 | `section`, `stat`, `goal_bar` | Card, large number, progress toward a goal |
 | `action`, `list_row`, `stepper` | Main button, list row, minus and plus control |
 | `button` | 48-point button in `Primary`, `Secondary` or `Ghost` |
+| `segmented` | One choice out of a few, as buttons in a row |
 | `confirm_panel` | Asks before an action, with the buttons near the thumb |
 | `bar_chart` | Bars for the newest 7 values against a goal |
 | `days_met`, `streak`, `best` | History numbers |

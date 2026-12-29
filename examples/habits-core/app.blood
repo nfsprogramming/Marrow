@@ -2,7 +2,7 @@ namespace habits_core
 
 const HISTORY: u64 = 1
 
-@derive(Copy, Eq) pub enum Msg { Tab(u64), Add(u64), Finish, History, Back, Less, More, Light, Undo, AskFinish, AskClear, Clear, Cancel }
+@derive(Copy, Eq) pub enum Msg { Tab(u64), Add(u64), Finish, History, Back, Less, More, Light, Undo, AskFinish, AskClear, Clear, Cancel, Pick(u64) }
 
 @derive(std.Json)
 pub struct State {
@@ -13,15 +13,18 @@ pub struct State {
     pub light: bool = false
     /// Which confirmation is open: 0 none, 1 end the day, 2 clear history.
     pub asking: u64 = 0
+    /// The habit on screen. `today`, `goal` and `days` belong to it.
+    pub picked: u64 = 0
+    pub parked: Vec<Track> = []
 }
 
 pub fn draw(s: State, mut v: ui.View<Msg>) {
     let theme: ui.tokens.Theme = if s.light { .Light } else { .Dark }
     bloodyfanguikit.screen(mut v, "screen", theme) { mut v =>
         if s.asking == 1 {
-            bloodyfanguikit.confirm_panel(mut v, "end", "End the day?", "Today's count moves to history.", "End the day", theme, .Finish, .Cancel)
+            bloodyfanguikit.confirm_panel(mut v, "end", "End the day?", "Today's ${name(s.picked)} count moves to history.", "End the day", theme, .Finish, .Cancel)
         } else if s.asking == 2 {
-            bloodyfanguikit.confirm_panel(mut v, "wipe", "Clear history?", "This can't be undone.", "Clear", theme, .Clear, .Cancel)
+            bloodyfanguikit.confirm_panel(mut v, "wipe", "Clear history?", "All ${name(s.picked)} history goes. This can't be undone.", "Clear", theme, .Clear, .Cancel)
         } else if s.nav.current() == .Some(HISTORY) {
             bloodyfanguikit.back_bar(mut v, "bar", "History", theme, .Back)
             bloodyfanguikit.content(mut v, "history") { mut v =>
@@ -39,7 +42,7 @@ pub fn draw(s: State, mut v: ui.View<Msg>) {
                 }
                 for i in 0..s.days.len() {
                     v.col_ix(i, ui.Box { h: .Hug }) { mut v =>
-                        bloodyfanguikit.goal_bar(mut v, "day", s.days[i], s.goal, "glasses, day ${i + 1}", v.vp().w - 32.0, theme)
+                        bloodyfanguikit.goal_bar(mut v, "day", s.days[i], s.goal, "${unit(s.picked)}, day ${i + 1}", v.vp().w - 32.0, theme)
                     }
                 }
             }
@@ -47,19 +50,21 @@ pub fn draw(s: State, mut v: ui.View<Msg>) {
             bloodyfanguikit.app_bar(mut v, "bar", if s.nav.tab == 0 { "Today" } else { "Settings" }, theme)
             bloodyfanguikit.content(mut v, "tab") { mut v =>
                 if s.nav.tab == 0 {
-                    bloodyfanguikit.section(mut v, "water", "WATER", theme) { mut v =>
-                        bloodyfanguikit.stat(mut v, "count", "glasses today", "${s.today}", theme)
-                        bloodyfanguikit.goal_bar(mut v, "goal", s.today, s.goal, "glasses", v.vp().w - 64.0, theme)
+                    bloodyfanguikit.segmented(mut v, "habit", ["Water", "Exercise", "Reading"], s.picked, theme) { i => .Pick(i) }
+                    bloodyfanguikit.section(mut v, "water", name(s.picked), theme) { mut v =>
+                        bloodyfanguikit.stat(mut v, "count", "${unit(s.picked)} today", "${s.today}", theme)
+                        bloodyfanguikit.goal_bar(mut v, "goal", s.today, s.goal, unit(s.picked), v.vp().w - 64.0, theme)
                     }
-                    bloodyfanguikit.action(mut v, "add", "Add a glass", theme, .Add(1))
+                    bloodyfanguikit.action(mut v, "add", add_label(s.picked), theme, .Add(step(s.picked)))
                     if s.today > 0 {
-                        bloodyfanguikit.button(mut v, "undo", "Undo a glass", .Ghost, true, theme, .Undo)
+                        bloodyfanguikit.button(mut v, "undo", "Undo", .Ghost, true, theme, .Undo)
                     }
                     bloodyfanguikit.list_row(mut v, "past", "Past days", "${s.days.len()} saved", "Open", theme, .History)
                     bloodyfanguikit.list_row(mut v, "finish", "End the day", "Save today and start again", "Finish", theme, .AskFinish)
                 } else {
+                    bloodyfanguikit.segmented(mut v, "habit", ["Water", "Exercise", "Reading"], s.picked, theme) { i => .Pick(i) }
                     bloodyfanguikit.section(mut v, "prefs", "PREFERENCES", theme) { mut v =>
-                        bloodyfanguikit.stepper(mut v, "goal", "Daily goal", "${s.goal}", theme, .Less, .More)
+                        bloodyfanguikit.stepper(mut v, "goal", "${name(s.picked)} goal", "${s.goal}", theme, .Less, .More)
                         ui.kit.switch(mut v, "light", "Light theme", s.light, .Light, theme)
                     }
                 }
@@ -83,13 +88,14 @@ pub fn apply(mut s: State, msg: Msg) {
         .Finish => { s.days.push(s.today); s.today = 0; s.asking = 0 }
         .History => s.nav.push(HISTORY)
         .Back => { let _ = back(mut s) }
-        .Undo => if s.today > 0 { s.today -= 1 }
+        .Undo => s.today -= if s.today < step(s.picked) { s.today } else { step(s.picked) }
         .AskFinish => s.asking = 1
         .AskClear => s.asking = 2
         .Clear => { s.days.clear(); s.asking = 0 }
         .Cancel => s.asking = 0
-        .Less => if s.goal > 1 { s.goal -= 1 }
-        .More => s.goal += 1
+        .Pick(i) => switch_to(mut s, i)
+        .Less => if s.goal > step(s.picked) { s.goal -= step(s.picked) }
+        .More => s.goal += step(s.picked)
         .Light => s.light = !s.light
     }
 }

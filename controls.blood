@@ -47,3 +47,22 @@ pub fn confirm_panel<Msg>(
         button(mut v, "no", "Cancel", .Ghost, true, theme, move no)
     }
 }
+
+/// One choice out of a few, shown as equal buttons in a row.
+pub fn segmented<Msg>(
+    mut v: ui.View<Msg>,
+    key: str,
+    labels: [str],
+    active: u64,
+    theme: ui.tokens.Theme,
+    pick: |u64| -> Msg,
+) {
+    v.row(key, ui.Box { h: .Hug, gap: 8.0 }) { mut v =>
+        for i in 0..labels.len() {
+            let tone: Tone = if i == active { .Primary } else { .Secondary }
+            v.col_ix(i, ui.Box { h: .Hug }) { mut v =>
+                button(mut v, "choice", labels[i], tone, true, theme, pick(i))
+            }
+        }
+    }
+}
