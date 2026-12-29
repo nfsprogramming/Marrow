@@ -1,0 +1,128 @@
+namespace habits_core
+
+/// Lays the app out on a 360 x 640 phone screen without opening a window.
+fn check_fits(s: State, ids: [ui.Id]) {
+    let w = ui.Scene.open<Msg>(256, 360.0, 640.0)
+    let shell = ui.Window.headless(.Dark)
+    let text = ui.OutlineText {}
+    let _ = w.step_with(s, mut shell, text, draw)
+    for id in ids {
+        let .Some(r) = w.rect_of(id) else { assert false; return }
+        assert r.x >= 0.0 && r.y >= 0.0 && r.x + r.w <= 360.0 && r.y + r.h <= 640.0
+    }
+}
+
+test "the home screen fits a small phone" {
+    let root = ui.key("screen")
+    check_fits(State {}, [root.child("bar"), root.child("tab").child("add"), root.child("tabs")])
+}
+
+test "the settings and history screens lay out" {
+    let root = ui.key("screen")
+    let s = State {}
+    apply(mut s, .Tab(1))
+    check_fits(s, [root.child("tab").child("prefs"), root.child("tabs")])
+    let h = State {}
+    apply(mut h, .Add(2))
+    apply(mut h, .Finish)
+    apply(mut h, .History)
+    check_fits(h, [root.child("bar"), root.child("history")])
+}
+
+fn test_on(mut s: State, move msg: Msg, move cmds: ui.Cmds<Msg>) -> ui.Cmds<Msg> {
+    apply(mut s, msg)
+    move cmds
+}
+
+test "tapping the add button works" {
+    let s = State {}
+    let w = ui.Scene.open<Msg>(256, 360.0, 640.0)
+    let shell = ui.Window.headless(.Dark)
+    let text = ui.OutlineText {}
+    let _ = w.step_with(s, mut shell, text, draw)
+    let root = ui.key("screen")
+    let add = root.child("tab").child("add")
+    let .Some(r) = w.rect_of(add) else { assert false; return }
+    let x = r.x + r.w / 2.0
+    let y = r.y + r.h / 2.0
+    w.input_with(mut s, .Down { x, y }, draw, test_on)
+    w.input_with(mut s, .Up { x, y }, draw, test_on)
+    assert s.today == 1
+}
+
+fn framed(s: State, mut v: ui.View<Msg>) {
+    bloodyfanguikit.safe_area(mut v, "safe", 36.0, 24.0, .Dark) { mut v => draw(s, mut v) }
+}
+
+test "content stays clear of the system bars" {
+    let w = ui.Scene.open<Msg>(256, 360.0, 640.0)
+    let shell = ui.Window.headless(.Dark)
+    let text = ui.OutlineText {}
+    let _ = w.step_with(State {}, mut shell, text, framed)
+    let body = ui.key("safe").child("body")
+    let .Some(r) = w.rect_of(body) else { assert false; return }
+    assert r.y == 36.0 && r.y + r.h == 616.0
+}
+
+test "ending the day asks first, and Back cancels" {
+    let s = State {}
+    apply(mut s, .Add(2))
+    apply(mut s, .AskFinish)
+    assert back(mut s)
+    assert s.today == 2 && s.days.is_empty() && !back(mut s)
+    apply(mut s, .AskFinish)
+    let w = ui.Scene.open<Msg>(256, 360.0, 640.0)
+    let shell = ui.Window.headless(.Dark)
+    let text = ui.OutlineText {}
+    let _ = w.step_with(s, mut shell, text, draw)
+    let yes = ui.key("screen").child("end").child("yes")
+    let .Some(r) = w.rect_of(yes) else { assert false; return }
+    assert r.h >= 48.0 && r.y + r.h <= 640.0
+    let x = r.x + r.w / 2.0
+    let y = r.y + r.h / 2.0
+    w.input_with(mut s, .Down { x, y }, draw, test_on)
+    w.input_with(mut s, .Up { x, y }, draw, test_on)
+    assert s.today == 0 && s.days.len() == 1 && s.asking == 0
+}
+
+test "a save from the previous version still opens" {
+    provide { std.sys.MemFs } {
+        std.sys.write_text(SAVE, "bfui1\n1\n{\"nav\":{\"tab\":0,\"stack\":[]},\"today\":4,\"goal\":8,\"days\":[2],\"light\":false}")?
+        let .Some(s) = open_saved() else { assert false; return }
+        assert s.today == 4 && s.asking == 0
+    }
+}
+
+test "each habit keeps its own numbers, also after a restart" {
+    provide { std.sys.MemFs } {
+        let s = State {}
+        apply(mut s, .Add(3))
+        apply(mut s, .Pick(1))
+        assert s.today == 0 && s.goal == 30
+        apply(mut s, .Add(10))
+        apply(mut s, .Finish)
+        apply(mut s, .Pick(0))
+        assert s.today == 3 && s.goal == 8 && s.days.is_empty()
+        assert store(s)
+        let .Some(back) = open_saved() else { assert false; return }
+        apply(mut back, .Pick(1))
+        assert back.days.len() == 1 && back.days[0] == 10 && back.today == 0
+    }
+}
+
+test "the habit switcher fits a small phone" {
+    let row = ui.key("screen").child("tab").child("habit")
+    check_fits(State {}, [row])
+    let s = State {}
+    apply(mut s, .Pick(1))
+    check_fits(s, [row, ui.key("screen").child("tab").child("add")])
+}
+
+test "today's status line" {
+    let s = State {}
+    assert status(s) == "8 to go"
+    apply(mut s, .Add(8))
+    assert status(s) == "Goal reached. Streak: 1"
+    apply(mut s, .Finish)
+    assert status(s) == "8 to go. Streak: 1"
+}

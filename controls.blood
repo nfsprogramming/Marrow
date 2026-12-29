@@ -1,0 +1,69 @@
+namespace bloodyfanguikit
+
+pub enum Tone { Primary, Secondary, Ghost }
+
+/// A button `TOUCH` points tall. `fill` stretches it across the available width.
+pub fn button<Msg>(mut v: ui.View<Msg>, key: str, label: str, tone: Tone, fill: bool, theme: ui.tokens.Theme, move msg: Msg) {
+    let p = palette(theme)
+    let accent = palette(theme).accent
+    let (bg, fg) = match tone {
+        .Primary => (accent, ui.Color.from_rgb(0xffffffu32, 1.0))
+        .Secondary => (p.surface, p.text)
+        .Ghost => (ui.Color.clear(), p.text)
+    }
+    let id = v.scope_id().child(key)
+    let st = v.style(ui.Style {
+        font: ui.Font.aligned(15.0, ui.FACE_MEDIUM, .Center)
+        bg: .Some(bg)
+        pressed_bg: .Some(accent.with_alpha(0.55))
+        color: .Some(fg)
+        radius: 12.0
+        pad: ui.Insets.xy(18.0, 14.0)
+        focus_for: id
+    })
+    // A one-character label such as "+" would otherwise be narrower than a finger.
+    let w: ui.Sizing = if fill { .Fill } else if label.len() < 3 { .Fixed(56.0) } else { .Hug }
+    v.button_box(key, label, w, .Fixed(TOUCH), st, move msg)
+}
+
+/// A full-height question with a confirm button and "Cancel", placed near the
+/// thumb. Draw it in place of the screen content while you are asking.
+pub fn confirm_panel<Msg>(
+    mut v: ui.View<Msg>,
+    key: str,
+    title: str,
+    message: str,
+    confirm: str,
+    theme: ui.tokens.Theme,
+    move yes: Msg,
+    move no: Msg,
+) {
+    let p = palette(theme)
+    let big = v.style(ui.Style { color: .Some(p.text), font: ui.Font.sized(22.0, ui.FACE_SEMIBOLD) })
+    let muted = v.style(ui.Style { color: .Some(p.muted) })
+    v.col(key, ui.Box { h: .Fill, gap: 12.0, pad: ui.Insets.all(24.0), justify: .End }) { mut v =>
+        v.text("title", title, big)
+        v.text("message", message, muted)
+        button(mut v, "yes", confirm, .Primary, true, theme, move yes)
+        button(mut v, "no", "Cancel", .Ghost, true, theme, move no)
+    }
+}
+
+/// One choice out of a few, shown as equal buttons in a row.
+pub fn segmented<Msg>(
+    mut v: ui.View<Msg>,
+    key: str,
+    labels: [str],
+    active: u64,
+    theme: ui.tokens.Theme,
+    pick: |u64| -> Msg,
+) {
+    v.row(key, ui.Box { h: .Hug, gap: 8.0 }) { mut v =>
+        for i in 0..labels.len() {
+            let tone: Tone = if i == active { .Primary } else { .Secondary }
+            v.col_ix(i, ui.Box { h: .Hug }) { mut v =>
+                button(mut v, "choice", labels[i], tone, true, theme, pick(i))
+            }
+        }
+    }
+}

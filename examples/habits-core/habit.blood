@@ -1,0 +1,40 @@
+namespace habits_core
+
+/// The numbers kept for one habit.
+@derive(std.Json)
+pub struct Track {
+    pub today: u64 = 0
+    pub goal: u64 = 8
+    pub days: Vec<u64> = []
+}
+
+const COUNT: u64 = 3
+
+fn name(i: u64) -> str { if i == 0 { "Water" } else if i == 1 { "Exercise" } else { "Reading" } }
+fn unit(i: u64) -> str { if i == 0 { "glasses" } else if i == 1 { "minutes" } else { "pages" } }
+/// How much one tap adds, and how far the goal moves.
+fn step(i: u64) -> u64 { if i == 0 { 1 } else if i == 1 { 10 } else { 5 } }
+fn add_label(i: u64) -> str { if i == 0 { "Add a glass" } else if i == 1 { "Add 10 minutes" } else { "Add 5 pages" } }
+fn first_goal(i: u64) -> u64 { if i == 0 { 8 } else if i == 1 { 30 } else { 20 } }
+
+/// Puts habit `i` on screen and parks the current one.
+fn switch_to(mut s: State, i: u64) {
+    if i == s.picked || i >= COUNT { return }
+    while s.parked.len() < COUNT { s.parked.push(Track { goal: first_goal(s.parked.len()) }) }
+    let days: Vec<u64> = []
+    for d in 0..s.days.len() { days.push(s.days[d]) }
+    s.parked[s.picked] = Track { today: s.today, goal: s.goal, days }
+    let next: Vec<u64> = []
+    for d in 0..s.parked[i].days.len() { next.push(s.parked[i].days[d]) }
+    s.today = s.parked[i].today
+    s.goal = s.parked[i].goal
+    s.days = next
+    s.picked = i
+}
+
+/// What is left today, and the run of finished days that reached the goal.
+fn status(s: State) -> str {
+    let run = bloodyfanguikit.streak(s.days, s.goal) + if s.today >= s.goal { 1 } else { 0 }
+    let left = if s.today >= s.goal { "Goal reached" } else { "${s.goal - s.today} to go" }
+    if run == 0 { left } else { "$left. Streak: $run" }
+}

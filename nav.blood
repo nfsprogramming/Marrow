@@ -1,0 +1,31 @@
+namespace bloodyfanguikit
+
+/// Where the user is: a bottom tab, plus screens opened on top of it.
+/// Screen ids are your own numbers. Save it with `bloodyfanguikit.save` to reopen there.
+@derive(std.Json)
+pub struct Nav {
+    pub tab: u64 = 0
+    pub stack: Vec<u64> = []
+}
+
+/// Switches tabs and closes any open screens.
+pub fn Nav.select(mut n: Nav, tab: u64) {
+    n.tab = tab
+    n.stack.clear()
+}
+
+/// Opens a screen. Opening the one already on top does nothing, so a double tap is safe.
+pub fn Nav.push(mut n: Nav, screen: u64) {
+    if n.current() == .Some(screen) { return }
+    n.stack.push(screen)
+}
+
+/// Goes back one screen. Returns false if there was nothing to close.
+pub fn Nav.back(mut n: Nav) -> bool {
+    try { let _ = n.stack.pop()?; true } catch { NotFound { .. } => false }
+}
+
+/// The open screen, or `.None` when the tab itself is showing.
+pub fn Nav.current(n: Nav) -> Option<u64> {
+    if n.stack.is_empty() { .None } else { n.stack.get_cloned(n.stack.len() - 1) }
+}

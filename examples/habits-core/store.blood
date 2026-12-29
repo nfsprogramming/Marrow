@@ -1,0 +1,25 @@
+namespace habits_core
+
+/// Relative path: the working folder on desktop, the app's private folder on Android.
+pub const SAVE: str = "habits.bfui"
+pub const VERSION: u64 = 1
+
+/// The saved state, or a fresh one on first launch. `.None` means a save exists
+/// that can't be read, so it must not be overwritten.
+pub fn open_saved() -> Option<State> needs { std.sys.Fs } {
+    try {
+        match bloodyfanguikit.load<State>(SAVE, VERSION)? {
+            .Missing => .Some(State {})
+            .Ok(s) => .Some(s)
+            .OtherVersion(_) => .None
+            .Corrupt => .None
+        }
+    } catch { std.sys.IoError { .. } => .None }
+}
+
+/// Saves `s`. A failure is reported and the app keeps running.
+pub fn store(s: State) -> bool needs { std.sys.Fs } {
+    try { bloodyfanguikit.save(SAVE, s, VERSION)?; true } catch {
+        std.sys.IoError { .. } => false
+    }
+}
