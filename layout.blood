@@ -1,4 +1,4 @@
-namespace marrow.ui
+namespace bloodyfanguikit
 
 /// Smallest comfortable touch target, in points.
 pub const TOUCH: f32 = 48.0

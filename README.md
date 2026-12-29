@@ -1,11 +1,6 @@
-# Marrow
+# bloodyfanguikit
 
 A mobile-style UI toolkit for [Blood](https://github.com/anomalyco/blood) apps, with state saving.
-
-| Package | What you get |
-|---|---|
-| `marrow` | Save and load your app's state |
-| `marrow.ui` | Screen layout, bars, navigation and widgets, built on Blood's `ui` and `ui.kit` |
 
 ## Toolkit
 
@@ -27,9 +22,9 @@ For switches, dialogs, sliders, toasts and more, use `ui.kit` directly.
 ```rust
 @derive(std.Json) struct State { ml: u64 }
 
-marrow.save("state.marrow", state, 1)?
+bloodyfanguikit.save("state.bfui", state, 1)?
 
-match marrow.load<State>("state.marrow", 1)? {
+match bloodyfanguikit.load<State>("state.bfui", 1)? {
     .Missing => start_fresh()
     .Ok(state) => resume(state)
     .OtherVersion(old) => migrate(old.version, old.json)
@@ -41,10 +36,7 @@ The `match` is a sketch: the four functions in it are yours.
 
 ## Capabilities
 
-| Package | Declared in `package.blood` | What that means |
-|---|---|---|
-| `marrow` | `caps: [.Fs]` | File access, for `save` and `load` |
-| `marrow.ui` | `caps: []` | No host access. It depends on Blood's `ui`, which contains native code (FFI) |
+`caps: [.Fs]`: file access, for `save` and `load`. It depends on Blood's `ui`, which contains native code (FFI).
 
 ## Prerequisites
 
@@ -57,8 +49,7 @@ Add these to your app's `package.blood`, then run `blood pkg lock`:
 
 ```blood
 deps: [
-    Dep { name: "marrow", source: .Git { url: "https://github.com/nfsprogramming/marrow", branch: "main", path: "marrow" }, caps: [.Fs] },
-    Dep { name: "marrow.ui", source: .Git { url: "https://github.com/nfsprogramming/marrow", branch: "main", path: "ui" } },
+    Dep { name: "bloodyfanguikit", source: .Git { url: "https://github.com/nfsprogramming/bloodyfanguikit", branch: "main" }, caps: [.Fs] },
     Dep { name: "ui.tokens", source: .Blood },
     Dep {
         name: "ui"
@@ -82,13 +73,13 @@ deps: [
 
 ## Limits
 
-- On Android, `snapshot` covers Activity recreation only. State is lost when the app is closed for good.
+- On Android, the habits app keeps state only through `snapshot`, which covers Activity recreation only. State is lost when the app is closed for good.
 - `save` does not force data to disk, so a power cut may lose the latest save.
 - One writer at a time: concurrent saves share one temporary file.
 - Not encrypted. Don't store secrets.
 - Tested with Blood 0.0.26 on Linux, using headless layout tests. Not yet viewed in a real window or on a phone.
 - Buttons come from `ui.kit` and are 40 pt tall, under Android's 48 dp guideline.
-- No Android build script, notifications or permissions yet.
+- No notifications or permissions yet.
 
 ## Example
 
@@ -107,11 +98,18 @@ blood run habits.main
 ## Project structure
 
 ```text
-marrow/           state saving
-ui/               toolkit
-examples/habits/  app using the toolkit
-examples/water/   water tracker with saving
+*.blood                   the toolkit
+examples/habits-core/     app screens, shared by both targets
+examples/habits/          desktop app
+examples/habits-android/  Android app and build-apk.sh
+examples/water/           water tracker with saving
 ```
+
+## Android
+
+`examples/habits-android/build-apk.sh` builds a debug-signed arm64 APK. It needs the Android SDK (platform 35, build-tools 35.0.0), the NDK, a JDK and `zip`. The `apk` GitHub Actions workflow runs it and attaches the APK to the run.
+
+The Android host files are copied from Blood (MIT, see `examples/habits-android/android/BLOOD-LICENSE`).
 
 ## Contributing
 

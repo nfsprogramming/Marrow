@@ -4,8 +4,8 @@ Package {
     entry: "habits.main"
     deps: [
         Dep { name: "ui.tokens", source: .Blood },
-        Dep { name: "marrow", caps: [.Fs] },
-        Dep { name: "marrow.ui" },
+        Dep { name: "bloodyfanguikit", caps: [.Fs] },
+        Dep { name: "habits_core", caps: [.Fs] },
         Dep {
             name: "ui"
             source: .Blood

@@ -1,7 +1,7 @@
 namespace water
 
 const GOAL: u64 = 2000
-const SAVE: str = "water.marrow"
+const SAVE: str = "water.bfui"
 const VERSION: u64 = 1
 
 @derive(Copy, Eq) enum Msg { Add(u64), Reset }
@@ -44,7 +44,7 @@ fn on(mut s: State, move msg: Msg, move cmds: ui.Cmds<Msg>) -> ui.Cmds<Msg> need
 
 /// A failed save is reported and the app keeps running.
 fn persist(s: State) needs { std.sys.Fs } {
-    try { marrow.save(SAVE, s, VERSION)? } catch {
+    try { bloodyfanguikit.save(SAVE, s, VERSION)? } catch {
         std.sys.IoError { .. } => { let _ = dbg("water: could not save") }
     }
 }
@@ -52,7 +52,7 @@ fn persist(s: State) needs { std.sys.Fs } {
 /// Returns the saved state. Exits early rather than overwrite data it can't read.
 fn restore() -> Option<State> needs { std.sys.Fs } {
     try {
-        match marrow.load<State>(SAVE, VERSION)? {
+        match bloodyfanguikit.load<State>(SAVE, VERSION)? {
             .Missing => .Some(State {})
             .Ok(s) => .Some(s)
             .OtherVersion(_) => .None
@@ -64,7 +64,7 @@ fn restore() -> Option<State> needs { std.sys.Fs } {
 pub fn main() -> u8 {
     let saved = provide { std.sys.SystemFs } { restore() }
     let .Some(state) = saved else {
-        let _ = dbg("water: water.marrow can't be read; move it aside to start fresh")
+        let _ = dbg("water: water.bfui can't be read; move it aside to start fresh")
         return 1
     }
     provide { std.sys.SystemFs, ui.WindowHost } { ui.run("Water Tracker", 400.0, 520.0, state, draw, on) }

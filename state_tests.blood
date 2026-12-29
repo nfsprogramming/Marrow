@@ -1,4 +1,4 @@
-namespace marrow
+namespace bloodyfanguikit
 
 @derive(std.Json, Eq, Show)
 struct Sample {
@@ -28,7 +28,7 @@ test "another version is reported, not decoded" {
 }
 
 test "damaged data is corrupt" {
-    for bad in ["", "hello", "marrow1\nx\n{}", "marrow1\n1\n{", "marrow1\n1\n{}"] {
+    for bad in ["", "hello", "bfui1\nx\n{}", "bfui1\n1\n{", "bfui1\n1\n{}"] {
         assert unpack<Sample>(bad, 1) is .Corrupt
     }
 }

@@ -1,0 +1,81 @@
+namespace habits_android
+
+struct App {
+    state: habits_core.State
+    surface: ui.android.Surface<habits_core.Msg>
+    dirty: bool = false
+}
+
+fn on(mut s: habits_core.State, move msg: habits_core.Msg, move cmds: ui.Cmds<habits_core.Msg>) -> ui.Cmds<habits_core.Msg> {
+    habits_core.apply(mut s, msg)
+    move cmds
+}
+
+/// Brings back what Android kept when it recreated the screen.
+fn restored(bytes: [u8]) -> habits_core.State {
+    match bloodyfanguikit.restore<habits_core.State>(bytes, 1) {
+        .Ok(s) => s
+        .Missing => habits_core.State {}
+        .OtherVersion(_) => habits_core.State {}
+        .Corrupt => habits_core.State {}
+    }
+}
+
+@export("blood_android_open")
+pub fn blood_android_open(snapshot: [u8]) -> u64 {
+    let app = App {
+        state: restored(snapshot)
+        surface: ui.android.Surface.new<habits_core.Msg>(256u64, .Dark)
+    }
+    std.hot.box_new<App>(move app)
+}
+
+@export("blood_android_close")
+pub fn blood_android_close(handle: u64) -> bool {
+    std.hot.try_box_drop<App>(handle)
+}
+
+@export("blood_android_event")
+pub fn blood_android_event(
+    handle: u64,
+    kind: u32,
+    mods: u32,
+    a: i32,
+    b: i32,
+    now_ns: u64,
+    reduce_motion: bool,
+    text: [u8],
+) -> u32 {
+    let _ = text
+    let ev = ui.engine.HostEvent { kind, mods, a, b, t_ns: now_ns }
+    let result = std.hot.try_with_box_mut<App, u32>(handle) { mut app =>
+        if kind != ui.engine.EV_TICK { app.dirty = true }
+        app.surface.inner.window.prefer(if reduce_motion { .Reduced } else { .Full })
+        ui.android.route_with(mut app.surface.inner.window, mut app.state, ev, habits_core.draw, on)
+        if kind == ui.engine.EV_TICK {
+            provide { ui.WindowHost } {
+                ui.android.Surface.frame_with(mut app.surface, app.state, handle, habits_core.draw)
+            }
+        }
+        let dirty = app.dirty
+        app.dirty = false
+        ui.android.Surface.requests(app.surface, 0u32, dirty)
+    }
+    match result {
+        .Some(flags) => flags
+        .None => 0u32
+    }
+}
+
+@export("blood_android_snapshot")
+pub fn blood_android_snapshot(handle: u64, mut out: [u8]) -> u64 {
+    let packed = std.hot.try_with_box_mut<App, str>(handle) { mut app => bloodyfanguikit.pack(app.state, 1) }
+    let .Some(text) = packed else { return 0u64 }
+    let data = std.bytes.of_str(text)
+    if out.len >= data.len() {
+        for i in 0..data.len() { out[i] = data[i] }
+    }
+    data.len()
+}
+
+pub fn main() -> u8 { 0u8 }

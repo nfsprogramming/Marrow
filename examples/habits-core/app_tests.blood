@@ -1,0 +1,51 @@
+namespace habits_core
+
+/// Lays the app out on a 360 x 640 phone screen without opening a window.
+fn check_fits(s: State, ids: [ui.Id]) {
+    let w = ui.Scene.open<Msg>(256, 360.0, 640.0)
+    let shell = ui.Window.headless(.Dark)
+    let text = ui.OutlineText {}
+    let _ = w.step_with(s, mut shell, text, draw)
+    for id in ids {
+        let .Some(r) = w.rect_of(id) else { assert false; return }
+        assert r.x >= 0.0 && r.y >= 0.0 && r.x + r.w <= 360.0 && r.y + r.h <= 640.0
+    }
+}
+
+test "the home screen fits a small phone" {
+    let root = ui.key("screen")
+    check_fits(State {}, [root.child("bar"), root.child("tab").child("add"), root.child("tabs")])
+}
+
+test "the settings and history screens lay out" {
+    let root = ui.key("screen")
+    let s = State {}
+    apply(mut s, .Tab(1))
+    check_fits(s, [root.child("tab").child("prefs"), root.child("tabs")])
+    let h = State {}
+    apply(mut h, .Add(2))
+    apply(mut h, .Finish)
+    apply(mut h, .History)
+    check_fits(h, [root.child("bar"), root.child("history")])
+}
+
+fn test_on(mut s: State, move msg: Msg, move cmds: ui.Cmds<Msg>) -> ui.Cmds<Msg> {
+    apply(mut s, msg)
+    move cmds
+}
+
+test "tapping the add button works" {
+    let s = State {}
+    let w = ui.Scene.open<Msg>(256, 360.0, 640.0)
+    let shell = ui.Window.headless(.Dark)
+    let text = ui.OutlineText {}
+    let _ = w.step_with(s, mut shell, text, draw)
+    let root = ui.key("screen")
+    let add = root.child("tab").child("add")
+    let .Some(r) = w.rect_of(add) else { assert false; return }
+    let x = r.x + r.w / 2.0
+    let y = r.y + r.h / 2.0
+    w.input_with(mut s, .Down { x, y }, draw, test_on)
+    w.input_with(mut s, .Up { x, y }, draw, test_on)
+    assert s.today == 1
+}
