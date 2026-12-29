@@ -1,0 +1,66 @@
+namespace habits_core
+
+const HISTORY: u64 = 1
+
+@derive(Copy, Eq) pub enum Msg { Tab(u64), Add(u64), Finish, History, Back, Less, More, Light }
+
+@derive(std.Json)
+pub struct State {
+    pub nav: bloodyfanguikit.Nav = bloodyfanguikit.Nav {}
+    pub today: u64 = 0
+    pub goal: u64 = 8
+    pub days: Vec<u64> = []
+    pub light: bool = false
+}
+
+pub fn draw(s: State, mut v: ui.View<Msg>) {
+    let theme: ui.tokens.Theme = if s.light { .Light } else { .Dark }
+    bloodyfanguikit.screen(mut v, "screen", theme) { mut v =>
+        if s.nav.current() == .Some(HISTORY) {
+            bloodyfanguikit.back_bar(mut v, "bar", "History", theme, .Back)
+            bloodyfanguikit.content(mut v, "history") { mut v =>
+                if s.days.is_empty() {
+                    bloodyfanguikit.stat(mut v, "none", "Finish a day to see it here", "No history", theme)
+                }
+                for i in 0..s.days.len() {
+                    v.col_ix(i, ui.Box { h: .Hug }) { mut v =>
+                        bloodyfanguikit.goal_bar(mut v, "day", s.days[i], s.goal, "glasses", 280.0, theme)
+                    }
+                }
+            }
+        } else {
+            bloodyfanguikit.app_bar(mut v, "bar", if s.nav.tab == 0 { "Today" } else { "Settings" }, theme)
+            bloodyfanguikit.content(mut v, "tab") { mut v =>
+                if s.nav.tab == 0 {
+                    bloodyfanguikit.section(mut v, "water", "WATER", theme) { mut v =>
+                        bloodyfanguikit.stat(mut v, "count", "glasses today", "${s.today}", theme)
+                        bloodyfanguikit.goal_bar(mut v, "goal", s.today, s.goal, "glasses", 260.0, theme)
+                    }
+                    bloodyfanguikit.action(mut v, "add", "Add a glass", theme, .Add(1))
+                    bloodyfanguikit.list_row(mut v, "past", "Past days", "${s.days.len()} saved", "Open", theme, .History)
+                    bloodyfanguikit.list_row(mut v, "finish", "End the day", "Save today and start again", "Finish", theme, .Finish)
+                } else {
+                    bloodyfanguikit.section(mut v, "prefs", "PREFERENCES", theme) { mut v =>
+                        bloodyfanguikit.stepper(mut v, "goal", "Daily goal", "${s.goal}", theme, .Less, .More)
+                        ui.kit.switch(mut v, "light", "Light theme", s.light, .Light, theme)
+                    }
+                }
+            }
+            bloodyfanguikit.bottom_nav(mut v, "tabs", ["Today", "Settings"], s.nav.tab, theme) { i => .Tab(i) }
+        }
+    }
+}
+
+/// State changes only. Saving is separate, so this is easy to test.
+pub fn apply(mut s: State, msg: Msg) {
+    match msg {
+        .Tab(i) => s.nav.select(i)
+        .Add(n) => s.today += n
+        .Finish => { s.days.push(s.today); s.today = 0 }
+        .History => s.nav.push(HISTORY)
+        .Back => { let _ = s.nav.back() }
+        .Less => if s.goal > 1 { s.goal -= 1 }
+        .More => s.goal += 1
+        .Light => s.light = !s.light
+    }
+}

@@ -1,7 +1,7 @@
-namespace marrow.ui
+namespace bloodyfanguikit
 
 /// Where the user is: a bottom tab, plus screens opened on top of it.
-/// Screen ids are your own numbers. Save it with `marrow.save` to reopen there.
+/// Screen ids are your own numbers. Save it with `bloodyfanguikit.save` to reopen there.
 @derive(std.Json)
 pub struct Nav {
     pub tab: u64 = 0

@@ -3,7 +3,7 @@ Package {
     version: "0.1.0"
     entry: "water.main"
     deps: [
-        Dep { name: "marrow", caps: [.Fs] },
+        Dep { name: "bloodyfanguikit", caps: [.Fs] },
         Dep {
             name: "ui"
             source: .Blood

@@ -1,7 +1,7 @@
-namespace marrow
+namespace bloodyfanguikit
 
 /// First line of every Marrow save. Changes only if the format itself does.
-priv const HEADER: str = "marrow1"
+priv const HEADER: str = "bfui1"
 
 /// What was found in saved data.
 pub enum Loaded<T> {

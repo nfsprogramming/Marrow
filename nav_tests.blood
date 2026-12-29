@@ -1,4 +1,4 @@
-namespace marrow.ui
+namespace bloodyfanguikit
 
 test "push, back and select" {
     let n = Nav {}
