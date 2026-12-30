@@ -48,3 +48,9 @@ pub fn apply(mut s: State, msg: Msg) {
         .Back => { let _ = back(mut s) }
     }
 }
+
+// Android hooks for backup and restore. Fill these in to support them.
+pub fn opened(s: State) {}
+pub fn handoff(s: State) {}
+pub fn copied(s: State, ok: bool) {}
+pub fn receive(s: State) {}
