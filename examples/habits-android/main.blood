@@ -14,6 +14,10 @@ struct App {
 
 /// Sent by the patched host with the system bar heights, in 1/16 dp.
 const EV_BARS: u32 = 200
+/// Sent by the host after putting a backup on the clipboard; `a` is 1 on success.
+const EV_COPIED: u32 = 201
+/// Sent by the host after writing the clipboard text to a file.
+const EV_PASTED: u32 = 202
 /// Android's Back button or gesture arrives as this key.
 const KEY_ESCAPE: i32 = 27
 /// Tells the host the app used the key, so Android should not close it.
@@ -59,6 +63,7 @@ pub fn blood_android_open(snapshot: [u8]) -> u64 {
         .Some(.Some(s)) => (s, true)
         .Some(.None) => (restored(snapshot), false)
     }
+    habits_core.opened(mut state)
     let app = App {
         saved: bloodyfanguikit.pack(state, habits_core.VERSION)
         state
@@ -93,6 +98,17 @@ pub fn blood_android_event(
             app.surface.inner.window.invalidate()
             return ui.android.Surface.requests(app.surface, 0u32, true)
         }
+        if kind == EV_COPIED || kind == EV_PASTED {
+            if kind == EV_COPIED {
+                habits_core.copied(mut app.state, a == 1)
+            } else {
+                provide { std.sys.SystemFs } { habits_core.receive(mut app.state) }
+            }
+            provide { std.sys.SystemFs } { save_changes(mut app) }
+            app.dirty = false
+            app.surface.inner.window.invalidate()
+            return ui.android.Surface.requests(app.surface, 0u32, true)
+        }
         if kind == ui.engine.EV_KEY && a == KEY_ESCAPE && habits_core.back(mut app.state) {
             app.surface.inner.window.invalidate()
             provide { std.sys.SystemFs } { save_changes(mut app) }
@@ -111,6 +127,7 @@ pub fn blood_android_event(
                 ui.android.Surface.frame_with(mut app.surface, app.state, handle) { s, mut v => framed(s, mut v, top, bottom) }
             }
         }
+        provide { std.sys.SystemFs } { habits_core.handoff(mut app.state) }
         let dirty = app.dirty
         app.dirty = false
         ui.android.Surface.requests(app.surface, 0u32, dirty)

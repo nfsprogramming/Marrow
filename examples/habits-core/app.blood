@@ -4,7 +4,7 @@ const HISTORY: u64 = 1
 /// Older days stay saved and count in the totals; only the list is shortened.
 const LISTED: u64 = 30
 
-@derive(Copy, Eq) pub enum Msg { Tab(u64), Add(u64), Finish, History, Back, Less, More, Light, Undo, AskFinish, AskClear, Clear, Cancel, Pick(u64) }
+@derive(Copy, Eq) pub enum Msg { Tab(u64), Add(u64), Finish, History, Back, Less, More, Light, Undo, AskFinish, AskClear, Clear, Cancel, Pick(u64), Backup, AskRestore, Restore }
 
 @derive(std.Json)
 pub struct State {
@@ -18,6 +18,12 @@ pub struct State {
     /// The habit on screen. `today`, `goal` and `days` belong to it.
     pub picked: u64 = 0
     pub parked: Vec<Track> = []
+    /// Set where the host can reach a clipboard.
+    pub portable: bool = false
+    /// Waiting for the host: 0 nothing, 1 copy a backup, 2 paste one.
+    pub wants: u64 = 0
+    /// Which backup message to show; 0 is none.
+    pub note: u64 = 0
 }
 
 pub fn draw(s: State, mut v: ui.View<Msg>) {
@@ -27,6 +33,8 @@ pub fn draw(s: State, mut v: ui.View<Msg>) {
             bloodyfanguikit.confirm_panel(mut v, "end", "End the day?", "Today's ${name(s.picked)} count moves to history.", "End the day", theme, .Finish, .Cancel)
         } else if s.asking == 2 {
             bloodyfanguikit.confirm_panel(mut v, "wipe", "Clear history?", "All ${name(s.picked)} history goes. This can't be undone.", "Clear", theme, .Clear, .Cancel)
+        } else if s.asking == 3 {
+            bloodyfanguikit.confirm_panel(mut v, "restore", "Restore backup?", "The backup on your clipboard replaces everything here.", "Restore", theme, .Restore, .Cancel)
         } else if s.nav.current() == .Some(HISTORY) {
             bloodyfanguikit.back_bar(mut v, "bar", "History", theme, .Back)
             bloodyfanguikit.content(mut v, "history") { mut v =>
@@ -73,6 +81,11 @@ pub fn draw(s: State, mut v: ui.View<Msg>) {
                         bloodyfanguikit.stepper(mut v, "goal", "${name(s.picked)} goal", "${s.goal}", theme, .Less, .More)
                         ui.kit.switch(mut v, "light", "Light theme", s.light, .Light, theme)
                     }
+                    if s.portable {
+                        bloodyfanguikit.button(mut v, "backup", "Copy backup", .Secondary, true, theme, .Backup)
+                        bloodyfanguikit.button(mut v, "paste", "Restore from clipboard", .Ghost, true, theme, .AskRestore)
+                        if s.note != 0 { v.text("note", note_text(s.note), ui.StyleId.none()) }
+                    }
                 }
             }
             bloodyfanguikit.bottom_nav(mut v, "tabs", ["Today", "Settings"], s.nav.tab, theme) { i => .Tab(i) }
@@ -89,7 +102,7 @@ pub fn back(mut s: State) -> bool {
 /// State changes only. Saving is separate, so this is easy to test.
 pub fn apply(mut s: State, msg: Msg) {
     match msg {
-        .Tab(i) => s.nav.select(i)
+        .Tab(i) => { s.nav.select(i); s.note = 0 }
         .Add(n) => s.today += n
         .Finish => { s.days.push(s.today); s.today = 0; s.asking = 0 }
         .History => s.nav.push(HISTORY)
@@ -99,6 +112,9 @@ pub fn apply(mut s: State, msg: Msg) {
         .AskClear => s.asking = 2
         .Clear => { s.days.clear(); s.asking = 0 }
         .Cancel => s.asking = 0
+        .Backup => s.wants = 1
+        .AskRestore => s.asking = 3
+        .Restore => { s.asking = 0; s.wants = 2 }
         .Pick(i) => switch_to(mut s, i)
         .Less => if s.goal > step(s.picked) { s.goal -= step(s.picked) }
         .More => s.goal += step(s.picked)

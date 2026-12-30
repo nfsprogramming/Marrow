@@ -20,6 +20,7 @@
 #include <stdbool.h>
 #include <stddef.h>
 #include <stdint.h>
+#include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #include <time.h>
@@ -734,6 +735,74 @@ static int32_t bfui_system_dimen_px(ANativeActivity *activity, const char *name)
     return px;
 }
 
+// bloodyfanguikit: puts `text` on the clipboard when `text` is not NULL; otherwise
+// returns a malloc'd copy of the clipboard text. `ok` reports success.
+static char *bfui_clipboard(ANativeActivity *activity, const char *text, bool *ok) {
+    *ok = false;
+    char *out = NULL;
+    bool attached = false;
+    JNIEnv *env = blood_android_jni_env(activity, &attached);
+    if (env == NULL) return NULL;
+    if ((*env)->PushLocalFrame(env, 16) == 0) {
+        jclass activity_class = (*env)->GetObjectClass(env, activity->clazz);
+        jmethodID service = (*env)->GetMethodID(env, activity_class, "getSystemService",
+            "(Ljava/lang/String;)Ljava/lang/Object;");
+        jobject manager = (*env)->CallObjectMethod(env, activity->clazz, service,
+            (*env)->NewStringUTF(env, "clipboard"));
+        if (!(*env)->ExceptionCheck(env) && manager != NULL) {
+            jclass manager_class = (*env)->GetObjectClass(env, manager);
+            jclass clip_class = (*env)->FindClass(env, "android/content/ClipData");
+            if (text != NULL) {
+                jmethodID make = (*env)->GetStaticMethodID(env, clip_class, "newPlainText",
+                    "(Ljava/lang/CharSequence;Ljava/lang/CharSequence;)Landroid/content/ClipData;");
+                jobject clip = (*env)->CallStaticObjectMethod(env, clip_class, make,
+                    (*env)->NewStringUTF(env, "backup"), (*env)->NewStringUTF(env, text));
+                if (!(*env)->ExceptionCheck(env) && clip != NULL) {
+                    jmethodID set = (*env)->GetMethodID(env, manager_class, "setPrimaryClip",
+                        "(Landroid/content/ClipData;)V");
+                    (*env)->CallVoidMethod(env, manager, set, clip);
+                    *ok = !(*env)->ExceptionCheck(env);
+                }
+            } else {
+                jmethodID get = (*env)->GetMethodID(env, manager_class, "getPrimaryClip",
+                    "()Landroid/content/ClipData;");
+                jobject clip = (*env)->CallObjectMethod(env, manager, get);
+                if (!(*env)->ExceptionCheck(env) && clip != NULL) {
+                    jmethodID count = (*env)->GetMethodID(env, clip_class, "getItemCount", "()I");
+                    jmethodID item_at = (*env)->GetMethodID(env, clip_class, "getItemAt",
+                        "(I)Landroid/content/ClipData$Item;");
+                    jobject item = (*env)->CallIntMethod(env, clip, count) > 0
+                        ? (*env)->CallObjectMethod(env, clip, item_at, 0) : NULL;
+                    if (!(*env)->ExceptionCheck(env) && item != NULL) {
+                        jclass item_class = (*env)->GetObjectClass(env, item);
+                        jmethodID get_text = (*env)->GetMethodID(env, item_class, "getText",
+                            "()Ljava/lang/CharSequence;");
+                        jobject chars = (*env)->CallObjectMethod(env, item, get_text);
+                        if (!(*env)->ExceptionCheck(env) && chars != NULL) {
+                            jclass object_class = (*env)->FindClass(env, "java/lang/Object");
+                            jmethodID to_string = (*env)->GetMethodID(env, object_class, "toString",
+                                "()Ljava/lang/String;");
+                            jstring string = (jstring)(*env)->CallObjectMethod(env, chars, to_string);
+                            if (!(*env)->ExceptionCheck(env) && string != NULL) {
+                                const char *utf = (*env)->GetStringUTFChars(env, string, NULL);
+                                if (utf != NULL) {
+                                    out = strdup(utf);
+                                    *ok = out != NULL;
+                                    (*env)->ReleaseStringUTFChars(env, string, utf);
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        if ((*env)->ExceptionCheck(env)) (*env)->ExceptionClear(env);
+        (void)(*env)->PopLocalFrame(env, NULL);
+    }
+    if (attached) (void)(*activity->vm)->DetachCurrentThread(activity->vm);
+    return out;
+}
+
 // NativeActivity's content view is not the input method's served view. Request the IME
 // on the window DecorView instead, and use its window token when hiding.
 static bool blood_android_jni_keyboard(ANativeActivity *activity, JNIEnv *env, bool show) {
@@ -998,6 +1067,44 @@ static bool blood_android_dispatch_pinned(
     return !host->destroyed;
 }
 
+// bloodyfanguikit: the app asks for the clipboard by leaving a file in its private
+// folder. Events 201 (copied) and 202 (pasted) tell it the request was handled.
+static void bfui_bridge_pinned(BloodAndroidHost *host) {
+    if (host->destroyed || host->activity == NULL) return;
+    uint32_t kind = 0u;
+    int32_t result = 0;
+    FILE *file = fopen("backup.out", "rb");
+    if (file != NULL) {
+        static char text[262144];
+        size_t len = fread(text, 1, sizeof(text) - 1, file);
+        bool whole = !ferror(file) && fgetc(file) == EOF;
+        (void)fclose(file);
+        (void)remove("backup.out");
+        text[len] = '\0';
+        bool ok = false;
+        if (whole) (void)bfui_clipboard(host->activity, text, &ok);
+        kind = 201u;
+        result = ok ? 1 : 0;
+    } else if (access("paste.request", F_OK) == 0) {
+        (void)remove("paste.request");
+        (void)remove("paste.in");
+        bool ok = false;
+        char *text = bfui_clipboard(host->activity, NULL, &ok);
+        FILE *in = text != NULL ? fopen("paste.in", "wb") : NULL;
+        if (in != NULL) {
+            (void)fputs(text, in);
+            (void)fclose(in);
+        }
+        free(text);
+        kind = 202u;
+    }
+    if (kind != 0u) {
+        (void)blood_android_dispatch_pinned(
+            host, kind, 0u, result, 0, blood_android_mono_ns(), NULL, 0, true);
+        if (kind == 202u) (void)remove("paste.in");
+    }
+}
+
 static void blood_android_on_frame_ns(int64_t frame_time_ns, void *data) {
     BloodAndroidHost *host = blood_android_host_from_token((uint64_t)(uintptr_t)data);
     if (host == NULL) return;
@@ -1023,6 +1130,7 @@ static void blood_android_on_frame_ns(int64_t frame_time_ns, void *data) {
             int32_t h = blood_android_fixed16_px((float)host->height_px, host->scale);
             (void)blood_android_dispatch_pinned(
                 host, kind, 0u, w, h, blood_android_event_ns(frame_time_ns), NULL, 0, false);
+            bfui_bridge_pinned(host);
         }
     }
     (void)blood_android_unpin(host);

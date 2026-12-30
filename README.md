@@ -150,6 +150,10 @@ export ANDROID_NDK_HOME=/path/to/android-ndk
 
 Output: `examples/habits-android/build/habits-debug.apk`.
 
+## Backup and Restore
+
+On Android, Settings has **Copy backup** and **Restore from clipboard**. Copy the backup, paste it into a note, and before restoring, copy that whole text again. Restoring replaces everything in the app. The backup is plain text and is not encrypted.
+
 ## Signing Android Builds
 
 Android installs a new APK over an old one only if both are signed with the same key. By default, each build generates a throwaway test key (`debug`), so updating requires uninstalling first (which deletes app-private data).
