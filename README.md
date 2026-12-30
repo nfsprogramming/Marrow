@@ -1,5 +1,7 @@
 # bloodyfanguikit
 
+[![BloodPkg](https://bloodpkg.org/badge/nfsprogramming/bloodyfanguikit-by-blood.svg)](https://bloodpkg.org/pkg/nfsprogramming/bloodyfanguikit-by-blood/)
+
 A mobile-style UI toolkit and versioned state persistence library for [Blood](https://github.com/anomalyco/blood) apps (`v0.9.0`).
 
 It includes a shared multi-habit example app (desktop and Android), a standalone water tracker example, and a generator script (`new-app.sh`) for scaffolding new apps.
