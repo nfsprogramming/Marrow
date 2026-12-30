@@ -1,0 +1,25 @@
+namespace habits_core
+
+test "a new date stores every habit in use and counts missed days" {
+    let s = State {}
+    new_day(mut s, 100)
+    apply(mut s, .Add(8))
+    apply(mut s, .Pick(1))
+    apply(mut s, .Add(10))
+    new_day(mut s, 100)
+    assert s.today == 10 && s.days.is_empty()
+    new_day(mut s, 103)
+    assert s.picked == 1 && s.today == 0 && s.days.len() == 3 && s.days[0] == 10 && s.days[2] == 0
+    apply(mut s, .Pick(0))
+    assert s.days.len() == 3 && s.days[0] == 8
+    apply(mut s, .Pick(2))
+    assert s.days.is_empty()
+}
+
+test "an earlier date changes nothing" {
+    let s = State {}
+    new_day(mut s, 100)
+    apply(mut s, .Add(2))
+    new_day(mut s, 99)
+    assert s.today == 2 && s.day == 100
+}

@@ -1408,6 +1408,15 @@ static void blood_android_configure_window_pinned(BloodAndroidHost *host, bool f
                 NULL,
                 0,
                 true);
+            // bloodyfanguikit: tell the app the local date (kind 203).
+            time_t bfui_now = time(NULL);
+            struct tm bfui_local;
+            if (localtime_r(&bfui_now, &bfui_local) != NULL) {
+                (void)blood_android_dispatch_pinned(
+                    host, 203u, 0u,
+                    (int32_t)(((int64_t)bfui_now + (int64_t)bfui_local.tm_gmtoff) / 86400),
+                    0, blood_android_mono_ns(), NULL, 0, true);
+            }
         }
     }
     ANativeWindow_release(win);

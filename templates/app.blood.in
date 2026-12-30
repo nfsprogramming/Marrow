@@ -54,3 +54,6 @@ pub fn opened(mut s: State) {}
 pub fn handoff(mut s: State) {}
 pub fn copied(mut s: State, ok: bool) {}
 pub fn receive(mut s: State) {}
+
+// The Android host reports the local date here.
+pub fn new_day(mut s: State, day: u64) {}

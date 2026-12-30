@@ -26,6 +26,8 @@ pub struct State {
     pub note: u64 = 0
     /// The goal each entry of `days` was finished under.
     pub past_goals: Vec<u64> = []
+    /// The local date last seen, or 0 where the host doesn't report one.
+    pub day: u64 = 0
 }
 
 pub fn draw(s: State, mut v: ui.View<Msg>) {
@@ -76,11 +78,13 @@ pub fn draw(s: State, mut v: ui.View<Msg>) {
                     if s.today > 0 {
                         bloodyfanguikit.button(mut v, "undo", "Undo", .Ghost, true, theme, .Undo)
                     }
-                    if s.today == 0 && !s.days.is_empty() {
+                    if s.day == 0 && s.today == 0 && !s.days.is_empty() {
                         bloodyfanguikit.button(mut v, "reopen", "Undo end of day", .Ghost, true, theme, .Reopen)
                     }
                     bloodyfanguikit.list_row(mut v, "past", "Past days", "${s.days.len()} saved", "Open", theme, .History)
-                    bloodyfanguikit.list_row(mut v, "finish", "End the day", "Save today and start again", "Finish", theme, .AskFinish)
+                    if s.day == 0 {
+                        bloodyfanguikit.list_row(mut v, "finish", "End the day", "Save today and start again", "Finish", theme, .AskFinish)
+                    }
                 } else {
                     bloodyfanguikit.segmented(mut v, "habit", ["Water", "Exercise", "Reading"], s.picked, theme) { i => .Pick(i) }
                     bloodyfanguikit.section(mut v, "prefs", "PREFERENCES", theme) { mut v =>

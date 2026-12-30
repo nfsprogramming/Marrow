@@ -150,6 +150,10 @@ export ANDROID_NDK_HOME=/path/to/android-ndk
 
 Output: `examples/habits-android/build/habits-debug.apk`.
 
+## New Days
+
+On Android, the habits app reads the local date when it opens or returns to the screen. On a new date it stores each count and starts again, and records missed days as zero (up to 60). On desktop you end the day yourself.
+
 ## Backup and Restore
 
 On Android, Settings has **Copy backup** and **Restore from clipboard**. Copy the backup, paste it into a note, and before restoring, copy that whole text again. Restoring replaces everything in the app. The backup is plain text and is not encrypted.

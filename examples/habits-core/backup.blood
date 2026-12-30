@@ -66,6 +66,7 @@ pub fn receive(mut s: State) needs { std.sys.Fs } {
             }
             s.past_goals = []
             for i in 0..b.past_goals.len() { s.past_goals.push(b.past_goals[i]) }
+            s.day = b.day
             s.note = 2
         }
         .Missing => s.note = 3

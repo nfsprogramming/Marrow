@@ -1,0 +1,30 @@
+namespace habits_core
+
+/// The most missed days recorded as empty after a long break.
+const MOST_MISSED: u64 = 60
+
+/// Tells the app the local date, as days since 1970. When it has moved on, every
+/// habit in use stores its count and starts again. Days missed in between are
+/// stored as zero. Once a date is known, days no longer need ending by hand.
+pub fn new_day(mut s: State, day: u64) {
+    if day <= s.day { return }
+    let passed = if s.day == 0 { 0 } else { day - s.day }
+    s.day = day
+    s.asking = 0
+    if passed == 0 { return }
+    let shown = s.picked
+    for i in 0..COUNT {
+        switch_to(mut s, i)
+        if s.today == 0 && s.days.is_empty() { continue }
+        keep_goals(mut s)
+        s.days.push(s.today)
+        s.past_goals.push(s.goal)
+        s.today = 0
+        let missed = if passed - 1 > MOST_MISSED { MOST_MISSED } else { passed - 1 }
+        for gap in 0..missed {
+            s.days.push(0)
+            s.past_goals.push(s.goal)
+        }
+    }
+    switch_to(mut s, shown)
+}
