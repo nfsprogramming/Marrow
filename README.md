@@ -158,6 +158,10 @@ On Android, the habits app reads the local date when it opens or returns to the 
 
 On Android, Settings has **Copy backup** and **Restore from clipboard**. Copy the backup, paste it into a note, and before restoring, copy that whole text again. Restoring replaces everything in the app. The backup is plain text and is not encrypted.
 
+## Screenshots
+
+[`examples/screenshots`](examples/screenshots) renders the screens to PNG files, so layout problems can be seen without a phone.
+
 ## Signing Android Builds
 
 Android installs a new APK over an old one only if both are signed with the same key. By default, each build generates a throwaway test key (`debug`), so updating requires uninstalling first (which deletes app-private data).

@@ -1,0 +1,60 @@
+namespace screenshots
+
+/// Renders `s` without a window and writes a PNG at twice the point size.
+fn shot(path: str, s: habits_core.State, w: f32, h: f32) -> bool needs { ui.WindowHost } {
+    let theme: ui.tokens.Theme = if s.light { .Light } else { .Dark }
+    let mode = ui.SurfaceMode.Headless { scale: ui.BackingScale.Retina2x }
+    let sh = ui.Window.open(w, h, "screenshot", theme, mode)
+    if !sh.is_open() { return false }
+    let scene = ui.Scene.open<habits_core.Msg>(512u64, w, h)
+    scene.prefer(.Instant)
+    let kind = scene.step_host_with(s, mut sh, habits_core.draw)
+    if !(kind is ui.engine.FrameKind.Idle) { let _ = sh.present_offscreen(mut scene, kind, false) }
+    let ok = sh.screenshot(path)
+    scene.close()
+    sh.close()
+    ok
+}
+
+/// A few days of made-up use, so the screens have something to show.
+fn sample() -> habits_core.State {
+    let s = habits_core.State {}
+    let counts: [u64] = [8, 6, 9, 8, 3, 8, 10]
+    for i in 0..counts.len() {
+        habits_core.apply(mut s, .Add(counts[i]))
+        habits_core.apply(mut s, .Finish)
+    }
+    habits_core.apply(mut s, .Add(5))
+    s
+}
+
+/// Writes one PNG per screen into the folder it is run from.
+pub fn main() -> u8 {
+    provide { ui.WindowHost } {
+        let today = sample()
+        let ok = shot("today.png", today, 360.0, 760.0)
+        let settings = sample()
+        habits_core.opened(mut settings)
+        habits_core.apply(mut settings, .Tab(1))
+        let ok2 = shot("settings.png", settings, 360.0, 760.0)
+        let history = sample()
+        habits_core.apply(mut history, .History)
+        let ok3 = shot("history.png", history, 360.0, 760.0)
+        let light = sample()
+        habits_core.apply(mut light, .Light)
+        let ok4 = shot("today-light.png", light, 360.0, 760.0)
+        let small = sample()
+        let ok5 = shot("today-small.png", small, 320.0, 568.0)
+        let confirm = sample()
+        habits_core.apply(mut confirm, .AskClear)
+        let ok6 = shot("confirm.png", confirm, 360.0, 760.0)
+        let prefs = sample()
+        habits_core.apply(mut prefs, .Tab(1))
+        habits_core.apply(mut prefs, .Light)
+        let ok7 = shot("settings-light.png", prefs, 360.0, 760.0)
+        if ok && ok2 && ok3 && ok4 && ok5 && ok6 && ok7 { 0u8 } else {
+            let _ = dbg("screenshots: could not render; see examples/screenshots/README.md")
+            1u8
+        }
+    }
+}

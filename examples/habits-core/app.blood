@@ -53,7 +53,6 @@ pub fn draw(s: State, mut v: ui.View<Msg>) {
                         let run = bloodyfanguikit.streak_each(s.days, goals)
                         v.text("summary", "Goal met $met times, streak $run, best ${bloodyfanguikit.best(s.days)}", ui.StyleId.none())
                     }
-                    bloodyfanguikit.button(mut v, "clear", "Clear history", .Secondary, true, theme, .AskClear)
                 }
                 let shown = if s.days.len() < LISTED { s.days.len() } else { LISTED }
                 for i in 0..shown {
@@ -62,6 +61,10 @@ pub fn draw(s: State, mut v: ui.View<Msg>) {
                     v.col_ix(i, ui.Box { h: .Hug }) { mut v =>
                         bloodyfanguikit.goal_bar(mut v, "day", s.days[day], goal_of(s, day), "${unit(s.picked)}, day ${day + 1}", v.vp().w - 32.0, theme)
                     }
+                }
+                if !s.days.is_empty() {
+                    // Last, because it deletes data.
+                        bloodyfanguikit.button(mut v, "clear", "Clear history", .Secondary, true, theme, .AskClear)
                 }
             }
         } else {

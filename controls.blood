@@ -4,11 +4,15 @@ pub enum Tone { Primary, Secondary, Ghost }
 
 /// A button `TOUCH` points tall. `fill` stretches it across the available width.
 pub fn button<Msg>(mut v: ui.View<Msg>, key: str, label: str, tone: Tone, fill: bool, theme: ui.tokens.Theme, move msg: Msg) {
+    padded(mut v, key, label, tone, fill, 18.0, theme, move msg)
+}
+
+priv fn padded<Msg>(mut v: ui.View<Msg>, key: str, label: str, tone: Tone, fill: bool, side: f32, theme: ui.tokens.Theme, move msg: Msg) {
     let p = palette(theme)
     let accent = palette(theme).accent
     let (bg, fg) = match tone {
         .Primary => (accent, ui.Color.from_rgb(0xffffffu32, 1.0))
-        .Secondary => (p.surface, p.text)
+        .Secondary => (p.text.with_alpha(if theme is ui.tokens.Theme.Light { 0.2 } else { 0.03 }), p.text)
         .Ghost => (ui.Color.clear(), p.text)
     }
     let id = v.scope_id().child(key)
@@ -18,7 +22,7 @@ pub fn button<Msg>(mut v: ui.View<Msg>, key: str, label: str, tone: Tone, fill: 
         pressed_bg: .Some(accent.with_alpha(0.55))
         color: .Some(fg)
         radius: 12.0
-        pad: ui.Insets.xy(18.0, 14.0)
+        pad: ui.Insets.xy(side, 14.0)
         focus_for: id
     })
     // A one-character label such as "+" would otherwise be narrower than a finger.
@@ -62,7 +66,8 @@ pub fn segmented<Msg>(
         for i in 0..labels.len() {
             let tone: Tone = if i == active { .Primary } else { .Secondary }
             v.col_ix(i, ui.Box { h: .Hug }) { mut v =>
-                button(mut v, "choice", labels[i], tone, true, theme, pick(i))
+                // Narrow sides leave room for the label when three choices share a small phone.
+                padded(mut v, "choice", labels[i], tone, true, 4.0, theme, pick(i))
             }
         }
     }
