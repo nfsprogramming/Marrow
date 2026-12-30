@@ -50,7 +50,7 @@ pub fn apply(mut s: State, msg: Msg) {
 }
 
 // Android hooks for backup and restore. Fill these in to support them.
-pub fn opened(s: State) {}
-pub fn handoff(s: State) {}
-pub fn copied(s: State, ok: bool) {}
-pub fn receive(s: State) {}
+pub fn opened(mut s: State) {}
+pub fn handoff(mut s: State) {}
+pub fn copied(mut s: State, ok: bool) {}
+pub fn receive(mut s: State) {}
