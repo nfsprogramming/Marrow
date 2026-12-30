@@ -43,7 +43,8 @@ pub fn draw(s: State, mut v: ui.View<Msg>) {
             bloodyfanguikit.back_bar(mut v, "bar", "History", theme, .Back)
             bloodyfanguikit.content(mut v, "history") { mut v =>
                 if s.days.is_empty() {
-                    bloodyfanguikit.stat(mut v, "none", "Finish a day to see it here", "No history", theme)
+                    let when = if s.day == 0 { "Finish a day to see it here." } else { "Your first day appears here tomorrow." }
+                    bloodyfanguikit.empty_state(mut v, "none", "No history yet", when, theme)
                 }
                 if !s.days.is_empty() {
                     bloodyfanguikit.section(mut v, "week", "LAST 7 DAYS", theme) { mut v =>
@@ -72,11 +73,7 @@ pub fn draw(s: State, mut v: ui.View<Msg>) {
             bloodyfanguikit.content(mut v, "tab") { mut v =>
                 if s.nav.tab == 0 {
                     bloodyfanguikit.segmented(mut v, "habit", ["Water", "Exercise", "Reading"], s.picked, theme) { i => .Pick(i) }
-                    bloodyfanguikit.section(mut v, "water", name(s.picked), theme) { mut v =>
-                        bloodyfanguikit.stat(mut v, "count", "${unit(s.picked)} today", "${s.today}", theme)
-                        bloodyfanguikit.goal_bar(mut v, "goal", s.today, s.goal, unit(s.picked), v.vp().w - 64.0, theme)
-                        v.text("status", status(s), ui.StyleId.none())
-                    }
+                    bloodyfanguikit.progress_card(mut v, "water", s.today, s.goal, unit(s.picked), status(s), v.vp().w - 64.0, theme)
                     bloodyfanguikit.action(mut v, "add", add_label(s.picked), theme, .Add(step(s.picked)))
                     if s.today > 0 {
                         bloodyfanguikit.button(mut v, "undo", "Undo", .Ghost, true, theme, .Undo)

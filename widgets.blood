@@ -101,3 +101,38 @@ pub fn safe_area<Msg>(
         v.rect("bottom", ui.Box { h: .Fixed(bottom), style: bg })
     }
 }
+
+/// Today's count in large type with its goal, a progress bar `width` points wide
+/// and a line of status text.
+pub fn progress_card<Msg>(
+    mut v: ui.View<Msg>,
+    key: str,
+    done: u64,
+    goal: u64,
+    unit: str,
+    status: str,
+    width: f32,
+    theme: ui.tokens.Theme,
+) {
+    let p = palette(theme)
+    let big = v.style(ui.Style { color: .Some(p.text), font: ui.Font.sized(48.0, ui.FACE_SEMIBOLD) })
+    let muted = v.style(ui.Style { color: .Some(p.muted) })
+    let main = v.style(ui.Style { color: .Some(p.text) })
+    ui.kit.card(mut v, key, 16.0, 10.0, 16.0, theme) { mut v =>
+        v.text("value", "$done", big)
+        v.text("goal", "of $goal $unit", muted)
+        ui.kit.progress_bar(mut v, "bar", fraction(done, goal), width, theme)
+        v.text("status", status, main)
+    }
+}
+
+/// Shown in place of a list that has nothing in it yet.
+pub fn empty_state<Msg>(mut v: ui.View<Msg>, key: str, title: str, message: str, theme: ui.tokens.Theme) {
+    let p = palette(theme)
+    let head = v.style(ui.Style { color: .Some(p.text), font: ui.Font.aligned(20.0, ui.FACE_SEMIBOLD, .Center) })
+    let muted = v.style(ui.Style { color: .Some(p.muted), font: ui.Font.aligned(14.0, ui.FACE_REGULAR, .Center) })
+    v.col(key, ui.Box { h: .Hug, gap: 8.0, align: .Center, pad: ui.Insets.xy(16.0, 96.0) }) { mut v =>
+        v.text("title", title, head)
+        v.text("message", message, muted)
+    }
+}

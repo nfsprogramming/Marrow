@@ -12,7 +12,7 @@ It includes a shared multi-habit example app (desktop and Android), a standalone
 |---|---|---|
 | `layout.blood` | `TOUCH`, `palette`, `screen`, `content`, `app_bar`, `back_bar`, `bottom_nav` | `48.0` pt minimum touch target constant, light/dark theme lookup, full-screen container, scrolling content area, top bars (with or without Back), bottom tab bar |
 | `controls.blood` | `Tone`, `button`, `confirm_panel`, `segmented` | `48.0` pt tall buttons (`Primary`, `Secondary`, `Ghost`; short labels `< 3` bytes get `56.0` pt fixed width), thumb-reachable confirmation panel, equal-width segmented choice row |
-| `widgets.blood` | `section`, `stat`, `fraction`, `goal_bar`, `action`, `list_row`, `stepper`, `safe_area` | Titled card section, large numeric readout, clamped goal ratio, full-width primary action button, list row with right button, `-/+` stepper, system bar safe-area wrapper |
+| `widgets.blood` | `section`, `stat`, `fraction`, `goal_bar`, `action`, `list_row`, `stepper`, `safe_area`, `progress_card`, `empty_state` | Titled card section, large numeric readout, clamped goal ratio, full-width primary action button, list row with right button, `-/+` stepper, system bar safe-area wrapper |
 | `stats.blood` | `days_met`, `streak`, `best`, `bar_chart`, `bar_chart_each`, `days_met_each`, `streak_each` | Goal completion count, current trailing streak, max value, bar chart for the newest 7 entries |
 | `nav.blood` | `Nav` (`tab`, `stack`), `select`, `push`, `back`, `current` | JSON-serializable bottom tab and screen stack state |
 

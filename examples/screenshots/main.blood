@@ -52,7 +52,18 @@ pub fn main() -> u8 {
         habits_core.apply(mut prefs, .Tab(1))
         habits_core.apply(mut prefs, .Light)
         let ok7 = shot("settings-light.png", prefs, 360.0, 760.0)
-        if ok && ok2 && ok3 && ok4 && ok5 && ok6 && ok7 { 0u8 } else {
+        let first = habits_core.State {}
+        let ok8 = shot("first-launch.png", first, 360.0, 760.0)
+        let empty = habits_core.State {}
+        habits_core.apply(mut empty, .History)
+        let ok9 = shot("history-empty.png", empty, 360.0, 760.0)
+        let phone = sample()
+        habits_core.opened(mut phone)
+        habits_core.new_day(mut phone, 20000)
+        habits_core.apply(mut phone, .Pick(1))
+        habits_core.apply(mut phone, .Add(999990))
+        let ok10 = shot("today-phone.png", phone, 320.0, 568.0)
+        if ok && ok2 && ok3 && ok4 && ok5 && ok6 && ok7 && ok8 && ok9 && ok10 { 0u8 } else {
             let _ = dbg("screenshots: could not render; see examples/screenshots/README.md")
             1u8
         }
