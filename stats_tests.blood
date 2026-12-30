@@ -8,3 +8,10 @@ test "history numbers" {
     let none: Vec<u64> = []
     assert streak(none, 8) == 0 && best(none) == 0
 }
+
+test "each day is judged by its own goal" {
+    let days: Vec<u64> = [8, 8, 9]
+    let goals: Vec<u64> = [8, 10, 8]
+    assert days_met_each(days, goals) == 2
+    assert streak_each(days, goals) == 1
+}

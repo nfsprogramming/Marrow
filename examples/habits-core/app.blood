@@ -4,7 +4,7 @@ const HISTORY: u64 = 1
 /// Older days stay saved and count in the totals; only the list is shortened.
 const LISTED: u64 = 30
 
-@derive(Copy, Eq) pub enum Msg { Tab(u64), Add(u64), Finish, History, Back, Less, More, Light, Undo, AskFinish, AskClear, Clear, Cancel, Pick(u64), Backup, AskRestore, Restore }
+@derive(Copy, Eq) pub enum Msg { Tab(u64), Add(u64), Finish, History, Back, Less, More, Light, Undo, AskFinish, AskClear, Clear, Cancel, Pick(u64), Backup, AskRestore, Restore, Reopen }
 
 @derive(std.Json)
 pub struct State {
@@ -24,6 +24,8 @@ pub struct State {
     pub wants: u64 = 0
     /// Which backup message to show; 0 is none.
     pub note: u64 = 0
+    /// The goal each entry of `days` was finished under.
+    pub past_goals: Vec<u64> = []
 }
 
 pub fn draw(s: State, mut v: ui.View<Msg>) {
@@ -43,9 +45,10 @@ pub fn draw(s: State, mut v: ui.View<Msg>) {
                 }
                 if !s.days.is_empty() {
                     bloodyfanguikit.section(mut v, "week", "LAST 7 DAYS", theme) { mut v =>
-                        bloodyfanguikit.bar_chart(mut v, "chart", s.days, s.goal, 96.0, theme)
-                        let met = bloodyfanguikit.days_met(s.days, s.goal)
-                        let run = bloodyfanguikit.streak(s.days, s.goal)
+                        let goals = day_goals(s)
+                        bloodyfanguikit.bar_chart_each(mut v, "chart", s.days, goals, 96.0, theme)
+                        let met = bloodyfanguikit.days_met_each(s.days, goals)
+                        let run = bloodyfanguikit.streak_each(s.days, goals)
                         v.text("summary", "Goal met $met times, streak $run, best ${bloodyfanguikit.best(s.days)}", ui.StyleId.none())
                     }
                     bloodyfanguikit.button(mut v, "clear", "Clear history", .Secondary, true, theme, .AskClear)
@@ -55,7 +58,7 @@ pub fn draw(s: State, mut v: ui.View<Msg>) {
                     // Newest first.
                     let day = s.days.len() - 1 - i
                     v.col_ix(i, ui.Box { h: .Hug }) { mut v =>
-                        bloodyfanguikit.goal_bar(mut v, "day", s.days[day], s.goal, "${unit(s.picked)}, day ${day + 1}", v.vp().w - 32.0, theme)
+                        bloodyfanguikit.goal_bar(mut v, "day", s.days[day], goal_of(s, day), "${unit(s.picked)}, day ${day + 1}", v.vp().w - 32.0, theme)
                     }
                 }
             }
@@ -72,6 +75,9 @@ pub fn draw(s: State, mut v: ui.View<Msg>) {
                     bloodyfanguikit.action(mut v, "add", add_label(s.picked), theme, .Add(step(s.picked)))
                     if s.today > 0 {
                         bloodyfanguikit.button(mut v, "undo", "Undo", .Ghost, true, theme, .Undo)
+                    }
+                    if s.today == 0 && !s.days.is_empty() {
+                        bloodyfanguikit.button(mut v, "reopen", "Undo end of day", .Ghost, true, theme, .Reopen)
                     }
                     bloodyfanguikit.list_row(mut v, "past", "Past days", "${s.days.len()} saved", "Open", theme, .History)
                     bloodyfanguikit.list_row(mut v, "finish", "End the day", "Save today and start again", "Finish", theme, .AskFinish)
@@ -104,20 +110,27 @@ pub fn apply(mut s: State, msg: Msg) {
     match msg {
         .Tab(i) => { s.nav.select(i); s.note = 0 }
         .Add(n) => s.today += n
-        .Finish => { s.days.push(s.today); s.today = 0; s.asking = 0 }
+        .Finish => { keep_goals(mut s); s.past_goals.push(s.goal); s.days.push(s.today); s.today = 0; s.asking = 0 }
         .History => s.nav.push(HISTORY)
         .Back => { let _ = back(mut s) }
         .Undo => s.today -= if s.today < step(s.picked) { s.today } else { step(s.picked) }
         .AskFinish => s.asking = 1
         .AskClear => s.asking = 2
-        .Clear => { s.days.clear(); s.asking = 0 }
+        .Clear => { s.days.clear(); s.past_goals.clear(); s.asking = 0 }
         .Cancel => s.asking = 0
         .Backup => s.wants = 1
         .AskRestore => s.asking = 3
         .Restore => { s.asking = 0; s.wants = 2 }
         .Pick(i) => switch_to(mut s, i)
-        .Less => if s.goal > step(s.picked) { s.goal -= step(s.picked) }
-        .More => s.goal += step(s.picked)
+        .Less => {
+            keep_goals(mut s)
+            if s.goal > step(s.picked) { s.goal -= step(s.picked) }
+        }
+        .More => {
+            keep_goals(mut s)
+            s.goal += step(s.picked)
+        }
+        .Reopen => reopen(mut s)
         .Light => s.light = !s.light
     }
 }

@@ -6,6 +6,7 @@ pub struct Track {
     pub today: u64 = 0
     pub goal: u64 = 8
     pub days: Vec<u64> = []
+    pub past_goals: Vec<u64> = []
 }
 
 const COUNT: u64 = 3
@@ -23,18 +24,55 @@ fn switch_to(mut s: State, i: u64) {
     while s.parked.len() < COUNT { s.parked.push(Track { goal: first_goal(s.parked.len()) }) }
     let days: Vec<u64> = []
     for d in 0..s.days.len() { days.push(s.days[d]) }
-    s.parked[s.picked] = Track { today: s.today, goal: s.goal, days }
+    let past_goals: Vec<u64> = []
+    for d in 0..s.past_goals.len() { past_goals.push(s.past_goals[d]) }
+    s.parked[s.picked] = Track { today: s.today, goal: s.goal, days, past_goals }
     let next: Vec<u64> = []
     for d in 0..s.parked[i].days.len() { next.push(s.parked[i].days[d]) }
     s.today = s.parked[i].today
     s.goal = s.parked[i].goal
+    let next_goals: Vec<u64> = []
+    for d in 0..s.parked[i].past_goals.len() { next_goals.push(s.parked[i].past_goals[d]) }
     s.days = next
+    s.past_goals = next_goals
     s.picked = i
 }
 
 /// What is left today, and the run of finished days that reached the goal.
 fn status(s: State) -> str {
-    let run = bloodyfanguikit.streak(s.days, s.goal) + if s.today >= s.goal { 1 } else { 0 }
+    let run = bloodyfanguikit.streak_each(s.days, day_goals(s)) + if s.today >= s.goal { 1 } else { 0 }
     let left = if s.today >= s.goal { "Goal reached" } else { "${s.goal - s.today} to go" }
     if run == 0 { left } else { "$left. Streak: $run" }
+}
+
+/// Days saved before goals were recorded count under the current goal.
+fn goal_of(s: State, day: u64) -> u64 {
+    if day < s.past_goals.len() { s.past_goals[day] } else { s.goal }
+}
+
+fn day_goals(s: State) -> Vec<u64> {
+    let goals: Vec<u64> = []
+    for i in 0..s.days.len() { goals.push(goal_of(s, i)) }
+    goals
+}
+
+/// Records the current goal for days that have none, before the goal changes.
+fn keep_goals(mut s: State) {
+    while s.past_goals.len() < s.days.len() { s.past_goals.push(s.goal) }
+}
+
+/// Takes the last finished day back, if nothing has been counted since.
+fn reopen(mut s: State) {
+    if s.today != 0 || s.days.is_empty() { return }
+    keep_goals(mut s)
+    let last = s.days.len() - 1
+    s.today = s.days[last]
+    let days: Vec<u64> = []
+    let goals: Vec<u64> = []
+    for i in 0..last {
+        days.push(s.days[i])
+        goals.push(s.past_goals[i])
+    }
+    s.days = days
+    s.past_goals = goals
 }

@@ -126,3 +126,24 @@ test "today's status line" {
     apply(mut s, .Finish)
     assert status(s) == "8 to go. Streak: 1"
 }
+
+test "changing the goal keeps past days as they were" {
+    let s = State {}
+    apply(mut s, .Add(8))
+    apply(mut s, .Finish)
+    apply(mut s, .More)
+    assert goal_of(s, 0) == 8 && s.goal == 9
+    assert bloodyfanguikit.days_met_each(s.days, day_goals(s)) == 1
+    apply(mut s, .Pick(1))
+    apply(mut s, .Pick(0))
+    assert goal_of(s, 0) == 8
+}
+
+test "the end of a day can be undone" {
+    let s = State {}
+    apply(mut s, .Add(3))
+    apply(mut s, .AskFinish)
+    apply(mut s, .Finish)
+    apply(mut s, .Reopen)
+    assert s.today == 3 && s.days.is_empty() && s.past_goals.is_empty()
+}

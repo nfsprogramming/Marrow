@@ -60,8 +60,12 @@ pub fn receive(mut s: State) needs { std.sys.Fs } {
             for i in 0..b.parked.len() {
                 let days: Vec<u64> = []
                 for d in 0..b.parked[i].days.len() { days.push(b.parked[i].days[d]) }
-                s.parked.push(Track { today: b.parked[i].today, goal: b.parked[i].goal, days })
+                let past_goals: Vec<u64> = []
+                for d in 0..b.parked[i].past_goals.len() { past_goals.push(b.parked[i].past_goals[d]) }
+                s.parked.push(Track { today: b.parked[i].today, goal: b.parked[i].goal, days, past_goals })
             }
+            s.past_goals = []
+            for i in 0..b.past_goals.len() { s.past_goals.push(b.past_goals[i]) }
             s.note = 2
         }
         .Missing => s.note = 3
@@ -72,6 +76,8 @@ pub fn receive(mut s: State) needs { std.sys.Fs } {
 
 /// Called once on open: drops old messages and turns on the backup buttons.
 pub fn opened(mut s: State) {
+    // Don't reopen on a half-answered question.
+    s.asking = 0
     s.wants = 0
     s.note = 0
     s.portable = true
