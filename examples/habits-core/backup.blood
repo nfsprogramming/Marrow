@@ -62,11 +62,15 @@ pub fn receive(mut s: State) needs { std.sys.Fs } {
                 for d in 0..b.parked[i].days.len() { days.push(b.parked[i].days[d]) }
                 let past_goals: Vec<u64> = []
                 for d in 0..b.parked[i].past_goals.len() { past_goals.push(b.parked[i].past_goals[d]) }
-                s.parked.push(Track { today: b.parked[i].today, goal: b.parked[i].goal, days, past_goals })
+                let past_dates: Vec<u64> = []
+                for d in 0..b.parked[i].past_dates.len() { past_dates.push(b.parked[i].past_dates[d]) }
+                s.parked.push(Track { today: b.parked[i].today, goal: b.parked[i].goal, days, past_goals, past_dates })
             }
             s.past_goals = []
             for i in 0..b.past_goals.len() { s.past_goals.push(b.past_goals[i]) }
             s.day = b.day
+            s.past_dates = []
+            for i in 0..b.past_dates.len() { s.past_dates.push(b.past_dates[i]) }
             s.note = 2
         }
         .Missing => s.note = 3

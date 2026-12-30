@@ -28,6 +28,8 @@ pub struct State {
     pub past_goals: Vec<u64> = []
     /// The local date last seen, or 0 where the host doesn't report one.
     pub day: u64 = 0
+    /// The date of each entry of `days`, or 0 where it isn't known.
+    pub past_dates: Vec<u64> = []
 }
 
 pub fn draw(s: State, mut v: ui.View<Msg>) {
@@ -60,7 +62,7 @@ pub fn draw(s: State, mut v: ui.View<Msg>) {
                     // Newest first.
                     let day = s.days.len() - 1 - i
                     v.col_ix(i, ui.Box { h: .Hug }) { mut v =>
-                        bloodyfanguikit.goal_bar(mut v, "day", s.days[day], goal_of(s, day), "${unit(s.picked)}, day ${day + 1}", v.vp().w - 32.0, theme)
+                        bloodyfanguikit.goal_bar(mut v, "day", s.days[day], goal_of(s, day), "${unit(s.picked)}, ${when_text(s, day)}", v.vp().w - 32.0, theme)
                     }
                 }
                 if !s.days.is_empty() {
@@ -120,7 +122,7 @@ pub fn apply(mut s: State, msg: Msg) {
         .Undo => s.today -= if s.today < step(s.picked) { s.today } else { step(s.picked) }
         .AskFinish => s.asking = 1
         .AskClear => s.asking = 2
-        .Clear => { s.days.clear(); s.past_goals.clear(); s.asking = 0 }
+        .Clear => { s.days.clear(); s.past_goals.clear(); s.past_dates.clear(); s.asking = 0 }
         .Cancel => s.asking = 0
         .Backup => s.wants = 1
         .AskRestore => s.asking = 3

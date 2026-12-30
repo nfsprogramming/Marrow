@@ -1,0 +1,26 @@
+namespace habits_core
+
+test "dates read as day and month" {
+    assert date_text(0) == "1 Jan"
+    assert date_text(20818) == "31 Dec"
+    assert date_text(20819) == "1 Jan"
+    assert date_text(21243) == "29 Feb"
+}
+
+test "history names each entry by its date" {
+    let s = State {}
+    apply(mut s, .Add(1))
+    apply(mut s, .Finish)
+    new_day(mut s, 20816)
+    apply(mut s, .Add(2))
+    new_day(mut s, 20819)
+    assert when_text(s, 0) == "day 1"
+    assert when_text(s, 1) == "29 Dec"
+    assert when_text(s, 2) == "30 Dec"
+    assert when_text(s, 3) == "yesterday"
+    apply(mut s, .Pick(1))
+    apply(mut s, .Pick(0))
+    assert when_text(s, 3) == "yesterday"
+    apply(mut s, .Clear)
+    assert s.past_dates.is_empty()
+}

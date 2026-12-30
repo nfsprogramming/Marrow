@@ -152,7 +152,7 @@ Output: `examples/habits-android/build/habits-debug.apk`.
 
 ## New Days
 
-On Android, the habits app reads the local date when it opens or returns to the screen. On a new date it stores each count and starts again, and records missed days as zero (up to 60). On desktop you end the day yourself.
+On Android, the habits app reads the local date when it opens or returns to the screen. On a new date it stores each count and starts again, and records missed days as zero (up to 60). History shows the date of each day stored this way. On desktop you end the day yourself.
 
 ## Backup and Restore
 

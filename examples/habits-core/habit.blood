@@ -7,6 +7,7 @@ pub struct Track {
     pub goal: u64 = 8
     pub days: Vec<u64> = []
     pub past_goals: Vec<u64> = []
+    pub past_dates: Vec<u64> = []
 }
 
 const COUNT: u64 = 3
@@ -26,7 +27,9 @@ fn switch_to(mut s: State, i: u64) {
     for d in 0..s.days.len() { days.push(s.days[d]) }
     let past_goals: Vec<u64> = []
     for d in 0..s.past_goals.len() { past_goals.push(s.past_goals[d]) }
-    s.parked[s.picked] = Track { today: s.today, goal: s.goal, days, past_goals }
+    let past_dates: Vec<u64> = []
+    for d in 0..s.past_dates.len() { past_dates.push(s.past_dates[d]) }
+    s.parked[s.picked] = Track { today: s.today, goal: s.goal, days, past_goals, past_dates }
     let next: Vec<u64> = []
     for d in 0..s.parked[i].days.len() { next.push(s.parked[i].days[d]) }
     s.today = s.parked[i].today
@@ -35,6 +38,9 @@ fn switch_to(mut s: State, i: u64) {
     for d in 0..s.parked[i].past_goals.len() { next_goals.push(s.parked[i].past_goals[d]) }
     s.days = next
     s.past_goals = next_goals
+    let next_dates: Vec<u64> = []
+    for d in 0..s.parked[i].past_dates.len() { next_dates.push(s.parked[i].past_dates[d]) }
+    s.past_dates = next_dates
     s.picked = i
 }
 

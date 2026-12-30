@@ -1,0 +1,27 @@
+namespace habits_core
+
+/// "31 Dec" for a date given as days since 1970.
+fn date_text(day: u64) -> str {
+    let z = day + 719468
+    let doe = z % 146097
+    let yoe = (doe - doe / 1460 + doe / 36524 - doe / 146096) / 365
+    let doy = doe - (365 * yoe + yoe / 4 - yoe / 100)
+    // Months counted from March, so the leap day falls at the end.
+    let mp = (5 * doy + 2) / 153
+    let dom = doy - (153 * mp + 2) / 5 + 1
+    let month = if mp < 10 { mp + 3 } else { mp - 9 }
+    let names: [str] = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]
+    "$dom ${names[month - 1]}"
+}
+
+/// How History names entry `i` of `days`. Entries without a known date are numbered.
+fn when_text(s: State, i: u64) -> str {
+    if i >= s.past_dates.len() || s.past_dates[i] == 0 { return "day ${i + 1}" }
+    let date = s.past_dates[i]
+    if date + 1 == s.day { "yesterday" } else { date_text(date) }
+}
+
+/// Gives entries saved without a date the value 0, before a dated one is added.
+fn keep_dates(mut s: State) {
+    while s.past_dates.len() < s.days.len() { s.past_dates.push(0) }
+}
