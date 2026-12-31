@@ -18,7 +18,7 @@ fn check_targets(s: State, ids: [ui.Id]) {
 test "home buttons are big enough on every phone size" {
     let s = State {}
     apply(mut s, .Add(999999))
-    let tab = ui.key("screen").child("tab")
+    let tab = ui.key("screen").child("today")
     let row = tab.child("habit")
     check_targets(s, [
         row.index(0).child("choice"), row.index(1).child("choice"), row.index(2).child("choice"),
@@ -27,10 +27,10 @@ test "home buttons are big enough on every phone size" {
 }
 
 test "settings and back buttons are big enough" {
-    let tab = ui.key("screen").child("tab")
+    let tab = ui.key("screen").child("today")
     let s = State {}
     apply(mut s, .Tab(1))
-    let goal = tab.child("prefs").child("goal")
+    let goal = ui.key("screen").child("settings").child("prefs").child("goal")
     check_targets(s, [goal.child("less"), goal.child("more")])
     let h = State {}
     apply(mut h, .History)

@@ -72,10 +72,10 @@ pub fn draw(s: State, mut v: ui.View<Msg>) {
             }
         } else {
             bloodyfanguikit.app_bar(mut v, "bar", if s.nav.tab == 0 { "Today" } else { "Settings" }, theme)
-            bloodyfanguikit.content(mut v, "tab") { mut v =>
+            bloodyfanguikit.content(mut v, if s.nav.tab == 0 { "today" } else { "settings" }) { mut v =>
                 if s.nav.tab == 0 {
                     bloodyfanguikit.segmented(mut v, "habit", ["Water", "Exercise", "Reading"], s.picked, theme) { i => .Pick(i) }
-                    bloodyfanguikit.progress_card(mut v, "water", s.today, s.goal, unit(s.picked), status(s), v.vp().w - 64.0, theme)
+                    hero(mut v, s, theme)
                     bloodyfanguikit.action(mut v, "add", add_label(s.picked), theme, .Add(step(s.picked)))
                     if s.today > 0 {
                         bloodyfanguikit.button(mut v, "undo", "Undo", .Ghost, true, theme, .Undo)
@@ -89,7 +89,7 @@ pub fn draw(s: State, mut v: ui.View<Msg>) {
                     }
                 } else {
                     bloodyfanguikit.segmented(mut v, "habit", ["Water", "Exercise", "Reading"], s.picked, theme) { i => .Pick(i) }
-                    bloodyfanguikit.section(mut v, "prefs", "PREFERENCES", theme) { mut v =>
+                    bloodyfanguikit.group(mut v, "prefs", "PREFERENCES", theme) { mut v =>
                         bloodyfanguikit.stepper(mut v, "goal", "${name(s.picked)} goal", "${s.goal}", theme, .Less, .More)
                         ui.kit.switch(mut v, "light", "Light theme", s.light, .Light, theme)
                     }
@@ -138,5 +138,20 @@ pub fn apply(mut s: State, msg: Msg) {
         }
         .Reopen => reopen(mut s)
         .Light => s.light = !s.light
+    }
+}
+
+/// Today's count in a vessel that fills toward the goal.
+fn hero(mut v: ui.View<Msg>, s: State, theme: ui.tokens.Theme) {
+    let p = bloodyfanguikit.palette(theme)
+    let big = v.style(ui.Style { color: .Some(p.text), font: ui.Font.aligned(44.0, ui.FACE_SEMIBOLD, .Center) })
+    let muted = v.style(ui.Style { color: .Some(p.muted), font: ui.Font.aligned(15.0, ui.FACE_REGULAR, .Center) })
+    let main = v.style(ui.Style { color: .Some(p.text), font: ui.Font.aligned(15.0, ui.FACE_MEDIUM, .Center) })
+    let size: f32 = if v.vp().h < 700.0 { 132.0 } else { 196.0 }
+    v.col("hero", ui.Box { h: .Hug, gap: 6.0, align: .Center, pad: ui.Insets.xy(0.0, 8.0) }) { mut v =>
+        bloodyfanguikit.liquid_gauge(mut v, "gauge", bloodyfanguikit.fraction(s.today, s.goal), size, theme)
+        v.text("value", "${s.today}", big)
+        v.text("goal", "of ${s.goal} ${unit(s.picked)}", muted)
+        v.text("status", status(s), main)
     }
 }

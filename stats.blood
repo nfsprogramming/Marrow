@@ -58,7 +58,8 @@ pub fn bar_chart_each<Msg>(mut v: ui.View<Msg>, key: str, values: [u64], goals: 
     let short = v.style(ui.Style { bg: .Some(accent.with_alpha(0.4)), radius: 6.0 })
     v.row(key, ui.Box { h: .Fixed(height), gap: 8.0, align: .End }) { mut v =>
         for i in start..values.len() {
-            let h = height * fraction(values[i], top)
+            // Bars grow or shrink into place when the numbers change.
+            let h = height * v.spring("bar$i", fraction(values[i], top), motion.REFLOW)
             v.col_ix(i, ui.Box { h: .Hug }) { mut v =>
                 v.rect("bar", ui.Box { h: .Fixed(if h < 4.0 { 4.0 } else { h }), style: if values[i] >= goals[i] { met } else { short } })
             }

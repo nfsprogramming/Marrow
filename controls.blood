@@ -24,6 +24,7 @@ priv fn padded<Msg>(mut v: ui.View<Msg>, key: str, label: str, tone: Tone, fill:
         radius: 12.0
         pad: ui.Insets.xy(side, 14.0)
         focus_for: id
+        animate: true
     })
     // A one-character label such as "+" would otherwise be narrower than a finger.
     let w: ui.Sizing = if fill { .Fill } else if label.len() < 3 { .Fixed(56.0) } else { .Hug }

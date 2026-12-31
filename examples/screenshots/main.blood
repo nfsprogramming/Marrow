@@ -16,6 +16,36 @@ fn shot(path: str, s: habits_core.State, w: f32, h: f32) -> bool needs { ui.Wind
     ok
 }
 
+fn on(mut s: habits_core.State, move msg: habits_core.Msg, move cmds: ui.Cmds<habits_core.Msg>) -> ui.Cmds<habits_core.Msg> {
+    habits_core.apply(mut s, msg)
+    move cmds
+}
+
+/// Writes frames of the vessel filling after two taps, 25 a second.
+fn film() -> bool needs { ui.WindowHost } {
+    let mode = ui.SurfaceMode.Headless { scale: ui.BackingScale.Retina2x }
+    let sh = ui.Window.open(360.0, 760.0, "screenshot", .Dark, mode)
+    if !sh.is_open() { return false }
+    let scene = ui.Scene.open<habits_core.Msg>(512u64, 360.0, 760.0)
+    scene.prefer(.Full)
+    let s = habits_core.State {}
+    habits_core.apply(mut s, .Add(3))
+    let ok = true
+    for i in 0u64..60u64 {
+        scene.input_with(mut s, ui.Input.Tick { now_ns: (i + 1u64) * 40_000_000u64 }, habits_core.draw, on)
+        if i == 5u64 || i == 30u64 {
+            habits_core.apply(mut s, .Add(2))
+            scene.invalidate()
+        }
+        let kind = scene.step_host_with(s, mut sh, habits_core.draw)
+        if !(kind is ui.engine.FrameKind.Idle) { let _ = sh.present_offscreen(mut scene, kind, false) }
+        ok = sh.screenshot("frame-${100u64 + i}.png") && ok
+    }
+    scene.close()
+    sh.close()
+    ok
+}
+
 /// A few days of made-up use, so the screens have something to show.
 fn sample() -> habits_core.State {
     let s = habits_core.State {}
@@ -72,7 +102,7 @@ pub fn main() -> u8 {
         }
         habits_core.apply(mut dated, .History)
         let ok11 = shot("history-dated.png", dated, 360.0, 760.0)
-        if ok && ok2 && ok3 && ok4 && ok5 && ok6 && ok7 && ok8 && ok9 && ok10 && ok11 { 0u8 } else {
+        if ok && ok2 && ok3 && ok4 && ok5 && ok6 && ok7 && ok8 && ok9 && ok10 && ok11 && film() { 0u8 } else {
             let _ = dbg("screenshots: could not render; see examples/screenshots/README.md")
             1u8
         }

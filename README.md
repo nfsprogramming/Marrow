@@ -12,7 +12,8 @@ It includes a shared multi-habit example app (desktop and Android), a standalone
 |---|---|---|
 | `layout.blood` | `TOUCH`, `palette`, `screen`, `content`, `app_bar`, `back_bar`, `bottom_nav` | `48.0` pt minimum touch target constant, light/dark theme lookup, full-screen container, scrolling content area, top bars (with or without Back), bottom tab bar |
 | `controls.blood` | `Tone`, `button`, `confirm_panel`, `segmented` | `48.0` pt tall buttons (`Primary`, `Secondary`, `Ghost`; short labels `< 3` bytes get `56.0` pt fixed width), thumb-reachable confirmation panel, equal-width segmented choice row |
-| `widgets.blood` | `section`, `stat`, `fraction`, `goal_bar`, `action`, `list_row`, `stepper`, `safe_area`, `progress_card`, `empty_state` | Titled card section, large numeric readout, clamped goal ratio, full-width primary action button, list row with right button, `-/+` stepper, system bar safe-area wrapper |
+| `liquid.blood` | `liquid_gauge` | A round vessel with two moving waves. The level springs to its new value and the surface settles with it |
+| `widgets.blood` | `section`, `stat`, `fraction`, `goal_bar`, `action`, `list_row`, `stepper`, `safe_area`, `progress_card`, `empty_state`, `group` | Titled card section, large numeric readout, clamped goal ratio, full-width primary action button, list row with right button, `-/+` stepper, system bar safe-area wrapper |
 | `stats.blood` | `days_met`, `streak`, `best`, `bar_chart`, `bar_chart_each`, `days_met_each`, `streak_each` | Goal completion count, current trailing streak, max value, bar chart for the newest 7 entries |
 | `nav.blood` | `Nav` (`tab`, `stack`), `select`, `push`, `back`, `current` | JSON-serializable bottom tab and screen stack state |
 
@@ -161,6 +162,12 @@ On Android, Settings has **Copy backup** and **Restore from clipboard**. Copy th
 ## Screenshots
 
 [`examples/screenshots`](examples/screenshots) renders the screens to PNG files, so layout problems can be seen without a phone.
+
+The screenshot tool also writes `frame-*.png`: 60 frames, 25 a second, of the gauge filling.
+
+## Motion
+
+The gauge, history bars, buttons and screen changes animate with springs. With the system's reduced-motion preference, springs jump straight to their value. The motion has been checked in headless renders only, not on a phone.
 
 ## Signing Android Builds
 

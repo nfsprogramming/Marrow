@@ -14,14 +14,14 @@ fn check_fits(s: State, ids: [ui.Id]) {
 
 test "the home screen fits a small phone" {
     let root = ui.key("screen")
-    check_fits(State {}, [root.child("bar"), root.child("tab").child("add"), root.child("tabs")])
+    check_fits(State {}, [root.child("bar"), root.child("today").child("add"), root.child("tabs")])
 }
 
 test "the settings and history screens lay out" {
     let root = ui.key("screen")
     let s = State {}
     apply(mut s, .Tab(1))
-    check_fits(s, [root.child("tab").child("prefs"), root.child("tabs")])
+    check_fits(s, [root.child("settings").child("prefs"), root.child("tabs")])
     let h = State {}
     apply(mut h, .Add(2))
     apply(mut h, .Finish)
@@ -41,7 +41,7 @@ test "tapping the add button works" {
     let text = ui.OutlineText {}
     let _ = w.step_with(s, mut shell, text, draw)
     let root = ui.key("screen")
-    let add = root.child("tab").child("add")
+    let add = root.child("today").child("add")
     let .Some(r) = w.rect_of(add) else { assert false; return }
     let x = r.x + r.w / 2.0
     let y = r.y + r.h / 2.0
@@ -111,11 +111,11 @@ test "each habit keeps its own numbers, also after a restart" {
 }
 
 test "the habit switcher fits a small phone" {
-    let row = ui.key("screen").child("tab").child("habit")
+    let row = ui.key("screen").child("today").child("habit")
     check_fits(State {}, [row])
     let s = State {}
     apply(mut s, .Pick(1))
-    check_fits(s, [row, ui.key("screen").child("tab").child("add")])
+    check_fits(s, [row, ui.key("screen").child("today").child("add")])
 }
 
 test "today's status line" {
