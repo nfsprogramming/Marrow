@@ -1,0 +1,34 @@
+namespace habits_core
+
+test "dates read as day and month" {
+    assert date_text(0) == "1 Jan"
+    assert date_text(20818) == "31 Dec"
+    assert date_text(20819) == "1 Jan"
+    assert date_text(21243) == "29 Feb"
+}
+
+test "history names each entry by its date" {
+    let s = State {}
+    apply(mut s, .Add(1))
+    apply(mut s, .Finish)
+    new_day(mut s, 20816)
+    apply(mut s, .Add(2))
+    new_day(mut s, 20819)
+    assert when_text(s, 0) == "Day 1"
+    assert when_text(s, 1) == "29 Dec"
+    assert when_text(s, 2) == "30 Dec"
+    assert when_text(s, 3) == "Yesterday"
+    apply(mut s, .Pick(1))
+    apply(mut s, .Pick(0))
+    assert when_text(s, 3) == "Yesterday"
+    apply(mut s, .Clear)
+    assert s.past_dates.is_empty()
+}
+
+test "out-of-range dates do not overflow" {
+    assert date_text(MAX_DAY_NUM + 1) == "?"
+    let s = State { day: 100 }
+    s.days.push(1)
+    s.past_dates.push(MAX_DAY_NUM + 1)
+    assert when_text(s, 0) == "?"
+}

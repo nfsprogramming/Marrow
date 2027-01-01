@@ -1,0 +1,280 @@
+namespace bloodyfanguikit
+
+priv const PI: f32 = 3.14159265
+/// Columns per wave. Two waves of two triangles each, and the 24 of the bowl
+/// behind them, stay within a canvas's 128.
+priv const COLUMNS: u64 = 25
+
+/// A round vessel `size` points across, filled to `level` (0 to 1). When the
+/// level changes the liquid rises or falls with a soft overshoot and sloshes,
+/// then settles. Reaching 1 sends one ripple across it with a
+/// burst of confetti. Nothing is redrawn
+/// once it is still.
+pub fn liquid_gauge<Msg>(mut v: ui.View<Msg>, key: str, level: f32, size: f32, theme: ui.tokens.Theme) {
+    liquid_gauge_tinted(mut v, key, level, size, palette(theme).accent, theme)
+}
+
+/// `liquid_gauge` with liquid of another colour.
+pub fn liquid_gauge_tinted<Msg>(
+    mut v: ui.View<Msg>,
+    key: str,
+    level: f32,
+    size: f32,
+    ink: ui.Color,
+    theme: ui.tokens.Theme,
+) {
+    liquid_gauge_tilted(mut v, key, level, size, ink, 0.0, theme)
+}
+
+/// `liquid_gauge_tinted` in a vessel turned by `lean` radians, clockwise
+/// positive, so the surface stays level as a phone is tilted. The water swings
+/// a little past and settles. The slope stops at about 35 degrees.
+pub fn liquid_gauge_tilted<Msg>(
+    mut v: ui.View<Msg>,
+    key: str,
+    level: f32,
+    size: f32,
+    ink: ui.Color,
+    lean: f32,
+    theme: ui.tokens.Theme,
+) {
+    let p = palette(theme)
+    let rim = p.text.with_alpha(0.03)
+    v.col(key, ui.Box { w: .Fixed(size), h: .Hug }) { mut v =>
+        let quick = motion.Token {
+            enter: motion.Spring { duration: 0.8, bounce: 0.22 }
+            exit: motion.Spring { duration: 0.8, bounce: 0.22 }
+        }
+        let slow = motion.Token {
+            enter: motion.Spring { duration: 1.8, bounce: 0.0 }
+            exit: motion.Spring { duration: 1.8, bounce: 0.0 }
+        }
+        // The gap between a fast and a slow follower is how disturbed the liquid is.
+        let shown = v.spring("level", level, quick)
+        let trail = v.spring("trail", level, slow)
+        let swing = motion.Token {
+            enter: motion.Spring { duration: 0.7, bounce: 0.35 }
+            exit: motion.Spring { duration: 0.7, bounce: 0.35 }
+        }
+        let aim = leaning(lean)
+        let turned = v.spring("lean", aim, swing)
+        // A change of colour glides instead of jumping.
+        let accent = ui.Color {
+            r: v.spring("red", ink.r, quick)
+            g: v.spring("green", ink.g, quick)
+            b: v.spring("blue", ink.b, quick)
+            a: ink.a
+        }
+        // 0 short of the goal, 1 once there. The way across is the ripple.
+        let full = v.spring("full", if level >= 1.0 { 1.0 } else { 0.0 }, slow)
+        v.canvas("liquid", ui.Size { w: size, h: size }) { mut c, t =>
+            let gap = if shown > trail { shown - trail } else { trail - shown }
+            // The further the water lags the phone, the choppier it is.
+            let late = if aim > turned { aim - turned } else { turned - aim }
+            let swell = 0.018 + gap * 0.22 + late * 0.08
+            let slope = turned.sin() / turned.cos()
+            let amp = size * (if swell > 0.085 { 0.085 } else { swell })
+            let phase = shown * 17.0 + trail * 9.0
+            bowl(mut c, size, if theme is ui.tokens.Theme.Light { blush().with_alpha(0.55) } else { milk() })
+            let behind: f32 = if shown > 0.002 && shown < 0.95 { shown + 0.045 } else { shown }
+            wave(mut c, size, behind, amp * 1.25, phase + 2.4 + turned * 3.0, slope, accent.with_alpha(0.45))
+            wave(mut c, size, shown, amp, phase + turned * 3.0, slope, accent)
+            bubbles(mut c, size, shown, gap, phase)
+            let r = size / 2.0
+            let ring = ui.canvas.StrokeStyle { width: 4.0, ink: rim }
+            c.arc(ui.canvas.Pt.new(r, r), r - 1.0, 0.0, 2.0 * PI, ring)
+            if level >= 1.0 && full > 0.02 && full < 0.98 {
+                let white = ui.Color.from_rgb(0xffffffu32, 0.7 * (1.0 - full))
+                let ripple = ui.canvas.StrokeStyle { width: 3.0, ink: white }
+                c.arc(ui.canvas.Pt.new(r, r), r * (0.2 + 0.75 * full), 0.0, 2.0 * PI, ripple)
+                confetti(mut c, size, full)
+            }
+        }
+    }
+}
+
+/// The inside of the vessel.
+priv fn bowl(mut c: ui.canvas.Ctx, size: f32, ink: ui.Color) {
+    let r = size / 2.0
+    let middle = ui.canvas.Pt.new(r, r)
+    for i in 0u64..24u64 {
+        let a0 = 2.0 * PI * i.to_f32() / 24.0
+        let a1 = 2.0 * PI * (i + 1).to_f32() / 24.0
+        let a = ui.canvas.Pt.new(r + r * a0.cos(), r + r * a0.sin())
+        let b = ui.canvas.Pt.new(r + r * a1.cos(), r + r * a1.sin())
+        c.tri_solid(middle, a, b, ink, 0u32)
+    }
+}
+
+/// `lean` held within the slope a vessel can show.
+fn leaning(lean: f32) -> f32 {
+    if lean > 0.6 { 0.6 } else if lean < -0.6 { -0.6 } else { lean }
+}
+
+/// Flecks thrown out from the middle as the goal is reached. `done` runs from
+/// 0 to 1; they fly out, sag and fade on the way.
+priv fn confetti(mut c: ui.canvas.Ctx, size: f32, done: f32) {
+    let r = size / 2.0
+    // Fast out of the middle, then slowing, and solid for most of the way.
+    let out = 1.0 - (1.0 - done) * (1.0 - done) * (1.0 - done)
+    let fade = 1.0 - done * done
+    for i in 0u64..18u64 {
+        let n = i.to_f32()
+        let angle = n * 2.0 * PI / 18.0 + (n * 0.618 - (n * 0.618).floor()) * 0.3
+        let reach = r * out * (0.55 + 0.4 * (n * 0.41 - (n * 0.41).floor()))
+        let x = r + reach * angle.cos()
+        let y = r + reach * angle.sin() + r * 0.3 * done * done
+        let rgb = if i % 3 == 0 { 0xffd23fu32 } else if i % 3 == 1 { 0x5ee6a8u32 } else { 0xffffffu32 }
+        let ink = ui.canvas.StrokeStyle { width: 4.0, ink: ui.Color.from_rgb(rgb, fade) }
+        // A short arc that turns as it flies reads as a tumbling fleck.
+        c.arc(ui.canvas.Pt.new(x, y), size * 0.028, angle + done * 6.0, angle + done * 6.0 + 2.2, ink)
+    }
+}
+
+/// Air carried in by moving liquid. They fade out as it comes to rest.
+priv fn bubbles(mut c: ui.canvas.Ctx, size: f32, level: f32, stir: f32, phase: f32) {
+    if stir <= 0.015 || level <= 0.15 { return }
+    let strength: f32 = if stir > 0.15 { 0.6 } else { stir * 4.0 }
+    let ink = ui.Color.from_rgb(0xffffffu32, strength)
+    let surface = size * (1.0 - level)
+    let deep = size * 0.92 - surface
+    for i in 0u64..7u64 {
+        let n = i.to_f32()
+        // Each bubble rises at its own pace from its own column.
+        let climb = phase * (0.11 + n * 0.012) + n * 0.37
+        let done = climb - climb.floor()
+        let x = size * (0.28 + 0.44 * (n * 0.618 - (n * 0.618).floor()))
+        let y = size * 0.92 - deep * done
+        if y > surface + 8.0 {
+            let ring = ui.canvas.StrokeStyle { width: 1.5, ink }
+            c.arc(ui.canvas.Pt.new(x, y), 2.0 + (n * 0.41 - (n * 0.41).floor()) * 3.0, 0.0, 2.0 * PI, ring)
+        }
+    }
+}
+
+/// One layer of liquid, cut to the circle.
+priv fn wave(mut c: ui.canvas.Ctx, size: f32, level: f32, amp: f32, phase: f32, slope: f32, ink: ui.Color) {
+    if level <= 0.002 { return }
+    let r = size / 2.0
+    let calm: f32 = if level >= 0.998 { 0.0 } else { 1.0 }
+    let base = size * (1.0 - level)
+    let px: f32 = 0.0
+    let py: f32 = r
+    let pb: f32 = r
+    for i in 0..COLUMNS + 1 {
+        // Spaced by angle, so the columns are narrow where the circle is steep.
+        let angle = PI * i.to_f32() / COLUMNS.to_f32()
+        let x = r - r * angle.cos()
+        let half = r * angle.sin()
+        let top = r - half
+        let bottom = r + half
+        let y = base - calm * slope * (x - r) + calm * amp * (x / size * 2.0 * PI * 1.2 + phase).sin()
+        let cut = if y < top { top } else if y > bottom { bottom } else { y }
+        if i > 0 {
+            let a = ui.canvas.Pt.new(px, py)
+            let b = ui.canvas.Pt.new(x, cut)
+            let d = ui.canvas.Pt.new(x, bottom)
+            let e = ui.canvas.Pt.new(px, pb)
+            // Lit at the surface, deeper toward the bottom of the vessel.
+            let deep = ui.Color { r: ink.r * 0.94, g: ink.g * 0.94, b: ink.b * 0.94, a: ink.a }
+            let low_b = ui.Color.mix_srgb(ink, deep, (bottom - base) / size)
+            let low_a = ui.Color.mix_srgb(ink, deep, (pb - base) / size)
+            c.tri(a, b, d, ink, ink, low_b, 0u32)
+            c.tri(a, d, e, ink, low_b, low_a, 0u32)
+        }
+        px = x
+        py = cut
+        pb = bottom
+    }
+}
+
+/// `section` for rows that carry their own side padding, such as `stepper` and
+/// a switch, so that they line up with the heading.
+pub fn group<Msg>(mut v: ui.View<Msg>, key: str, title: str, theme: ui.tokens.Theme, body: |mut ui.View<Msg>| -> ()) {
+    let p = palette(theme)
+    let head = v.style(ui.Style { color: .Some(p.muted), font: ui.Font.sized(13.0, ui.FACE_SEMIBOLD) })
+    let face = v.style(card_style(theme, 28.0))
+    v.col(key, ui.Box { h: .Hug, gap: 6.0, style: face }) { mut v =>
+        v.col("head", ui.Box { h: .Hug, pad: ui.Insets.xy(16.0, 14.0) }) { mut v => v.text("heading", title, head) }
+        body(mut v)
+        v.rect("end", ui.Box { h: .Fixed(8.0) })
+    }
+}
+
+/// A drop under a `segmented` row of `count` choices that is `width` points
+/// wide. When `active` changes, its front edge runs ahead and its back edge
+/// follows, so it stretches on the way and gathers again. `count` is 1 or more.
+pub fn liquid_indicator<Msg>(mut v: ui.View<Msg>, key: str, active: u64, count: u64, width: f32, theme: ui.tokens.Theme) {
+    drop_under(mut v, key, active, count, width, palette(theme).accent)
+}
+
+/// `liquid_indicator` in any colour.
+fn drop_under<Msg>(mut v: ui.View<Msg>, key: str, active: u64, count: u64, width: f32, accent: ui.Color) {
+    let cell = (width - 8.0 * (count - 1).to_f32()) / count.to_f32()
+    let at = active.to_f32() * (cell + 8.0) + cell / 2.0
+    v.col(key, ui.Box { h: .Hug }) { mut v =>
+        let fast = motion.Token {
+            enter: motion.Spring { duration: 0.3, bounce: 0.1 }
+            exit: motion.Spring { duration: 0.3, bounce: 0.1 }
+        }
+        let slow = motion.Token {
+            enter: motion.Spring { duration: 0.6, bounce: 0.15 }
+            exit: motion.Spring { duration: 0.6, bounce: 0.15 }
+        }
+        let head = v.spring("head", at, fast)
+        let tail = v.spring("tail", at, slow)
+        v.canvas("drop", ui.Size { w: width, h: 4.0 }) { mut c, t =>
+            let left = (if head < tail { head } else { tail }) - 14.0
+            let right = (if head < tail { tail } else { head }) + 14.0
+            let a = ui.canvas.Pt.new(left, 0.0)
+            let b = ui.canvas.Pt.new(right, 0.0)
+            let d = ui.canvas.Pt.new(right, 4.0)
+            let e = ui.canvas.Pt.new(left, 4.0)
+            c.tri_solid(a, b, d, accent, 0u32)
+            c.tri_solid(a, d, e, accent, 0u32)
+        }
+    }
+}
+
+/// Thin bars under a `segmented` row, one per choice, each filled to its own
+/// level (0 to 1) in its own colour, so every choice can be read at a glance.
+/// The `active` one is brightest. `inks` is as long as `levels`, which holds at
+/// least one.
+pub fn progress_strip<Msg>(
+    mut v: ui.View<Msg>,
+    key: str,
+    levels: [f32],
+    inks: [ui.Color],
+    active: u64,
+    width: f32,
+    theme: ui.tokens.Theme,
+) {
+    let count = levels.len()
+    // A single bar runs edge to edge; several are set in from their choices.
+    let inset: f32 = if levels.len() > 1 { 8.0 } else { 0.0 }
+    let cell = (width - 8.0 * (count - 1).to_f32()) / count.to_f32()
+    let empty = palette(theme).text.with_alpha(0.16)
+    v.col(key, ui.Box { h: .Hug, gap: 0.0 }) { mut v =>
+        // One spring each, keyed by position.
+        let shown: Vec<f32> = []
+        for i in 0..count { shown.push(v.spring("level$i", levels[i], motion.REFLOW)) }
+        v.canvas("bars", ui.Size { w: width, h: 5.0 }) { mut c, t =>
+            for i in 0..count {
+                let left = i.to_f32() * (cell + 8.0) + inset
+                let track = cell - 2.0 * inset
+                strip(mut c, left, track, empty)
+                let ink = if i == active { inks[i] } else { inks[i].with_alpha(0.55) }
+                if shown[i] > 0.005 { strip(mut c, left, track * shown[i], ink) }
+            }
+        }
+    }
+}
+
+priv fn strip(mut c: ui.canvas.Ctx, left: f32, width: f32, ink: ui.Color) {
+    let a = ui.canvas.Pt.new(left, 0.0)
+    let b = ui.canvas.Pt.new(left + width, 0.0)
+    let d = ui.canvas.Pt.new(left + width, 5.0)
+    let e = ui.canvas.Pt.new(left, 5.0)
+    c.tri_solid(a, b, d, ink, 0u32)
+    c.tri_solid(a, d, e, ink, 0u32)
+}

@@ -1,0 +1,170 @@
+namespace habits_android
+
+struct App {
+    state: habits_core.State
+    surface: ui.android.Surface<habits_core.Msg>
+    dirty: bool = false
+    top: f32 = 0.0
+    bottom: f32 = 0.0
+    /// The state as last written, so unchanged state is not written again.
+    saved: str = ""
+    /// False when an unreadable save exists and must be left alone.
+    writable: bool = true
+}
+
+/// Sent by the patched host with the system bar heights, in 1/16 dp.
+const EV_BARS: u32 = 200
+/// Sent by the host after putting a backup on the clipboard; `a` is 1 on success.
+const EV_COPIED: u32 = 201
+/// Sent by the host after writing the clipboard text to a file.
+const EV_PASTED: u32 = 202
+/// Sent by the host with the local date; `a` is days since 1970.
+const EV_DATE: u32 = 203
+/// Sent by the host as the phone turns; `a` is the angle in thousandths of a radian.
+const EV_TILT: u32 = 204
+/// Android's Back button or gesture arrives as this key.
+const KEY_ESCAPE: i32 = 27
+/// Tells the host the app used the key, so Android should not close it.
+const REQ_HANDLED: u32 = 8
+
+fn framed(s: habits_core.State, mut v: ui.View<habits_core.Msg>, top: f32, bottom: f32) {
+    let theme: ui.tokens.Theme = if s.light { .Light } else { .Dark }
+    bloodyfanguikit.safe_area(mut v, "safe", top, bottom, theme) { mut v => habits_core.draw(s, mut v) }
+}
+
+fn on(mut s: habits_core.State, move msg: habits_core.Msg, move cmds: ui.Cmds<habits_core.Msg>) -> ui.Cmds<habits_core.Msg> {
+    habits_core.apply(mut s, msg)
+    move cmds
+}
+
+/// Brings back what Android kept when it recreated the screen.
+fn restored(bytes: [u8]) -> habits_core.State {
+    match bloodyfanguikit.restore<habits_core.State>(bytes, habits_core.VERSION) {
+        .Ok(s) => s
+        .Missing => habits_core.State {}
+        .OtherVersion(_) => habits_core.State {}
+        .Corrupt => habits_core.State {}
+    }
+}
+
+/// Writes the state to the app's private folder if it changed.
+fn save_changes(mut app: App) needs { std.sys.Fs } {
+    if !app.writable { return }
+    let now = bloodyfanguikit.pack(app.state, habits_core.VERSION)
+    if now == app.saved { return }
+    if habits_core.store(app.state) { app.saved = now }
+}
+
+@export("blood_android_open")
+pub fn blood_android_open(snapshot: [u8]) -> u64 {
+    let found: Option<Option<habits_core.State>> = provide { std.sys.SystemFs } {
+        let exists = try { std.sys.Fs.exists(habits_core.SAVE)? } catch { std.sys.IoError { .. } => false }
+        if exists { Option.Some(habits_core.open_saved()) } else { Option.None }
+    }
+    // The file is written after every change, so it is newer than the snapshot.
+    let (state, writable) = match found {
+        .None => (restored(snapshot), true)
+        .Some(.Some(s)) => (s, true)
+        .Some(.None) => (restored(snapshot), false)
+    }
+    habits_core.opened(mut state)
+    let app = App {
+        saved: bloodyfanguikit.pack(state, habits_core.VERSION)
+        state
+        writable
+        surface: ui.android.Surface.new<habits_core.Msg>(256u64, .Dark)
+    }
+    std.hot.box_new<App>(move app)
+}
+
+@export("blood_android_close")
+pub fn blood_android_close(handle: u64) -> bool {
+    std.hot.try_box_drop<App>(handle)
+}
+
+@export("blood_android_event")
+pub fn blood_android_event(
+    handle: u64,
+    kind: u32,
+    mods: u32,
+    a: i32,
+    b: i32,
+    now_ns: u64,
+    reduce_motion: bool,
+    text: [u8],
+) -> u32 {
+    let _ = text
+    let ev = ui.engine.HostEvent { kind, mods, a, b, t_ns: now_ns }
+    let result = std.hot.try_with_box_mut<App, u32>(handle) { mut app =>
+        if kind == EV_BARS {
+            app.top = a.to_f32() / 16.0
+            app.bottom = b.to_f32() / 16.0
+            app.surface.inner.window.invalidate()
+            return ui.android.Surface.requests(app.surface, 0u32, true)
+        }
+        if kind == EV_DATE {
+            if a > 0 { habits_core.new_day(mut app.state, a.to_u64()) }
+            provide { std.sys.SystemFs } { save_changes(mut app) }
+            app.surface.inner.window.invalidate()
+            return ui.android.Surface.requests(app.surface, 0u32, true)
+        }
+        if kind == EV_TILT {
+            // Nothing to save: the angle only moves the water.
+            habits_core.tilt(mut app.state, a)
+            // Only Today shows water.
+            if app.state.nav.tab != 0 { return 0u32 }
+            app.surface.inner.window.invalidate()
+            return ui.android.Surface.requests(app.surface, 0u32, true)
+        }
+        if kind == EV_COPIED || kind == EV_PASTED {
+            if kind == EV_COPIED {
+                habits_core.copied(mut app.state, a == 1)
+            } else {
+                provide { std.sys.SystemFs } { habits_core.receive(mut app.state) }
+            }
+            provide { std.sys.SystemFs } { save_changes(mut app) }
+            app.dirty = false
+            app.surface.inner.window.invalidate()
+            return ui.android.Surface.requests(app.surface, 0u32, true)
+        }
+        if kind == ui.engine.EV_KEY && a == KEY_ESCAPE && habits_core.back(mut app.state) {
+            app.surface.inner.window.invalidate()
+            provide { std.sys.SystemFs } { save_changes(mut app) }
+            return ui.android.Surface.requests(app.surface, 0u32, true) | REQ_HANDLED
+        }
+        let top = app.top
+        let bottom = app.bottom
+        if kind != ui.engine.EV_TICK { app.dirty = true }
+        app.surface.inner.window.prefer(if reduce_motion { .Reduced } else { .Full })
+        ui.android.route_with(mut app.surface.inner.window, mut app.state, ev, { s, mut v => framed(s, mut v, top, bottom) }, on)
+        if kind != ui.engine.EV_TICK { provide { std.sys.SystemFs } { save_changes(mut app) } }
+        if kind == ui.engine.EV_TICK {
+            // Actions queued by a tap can be applied on the next frame.
+            provide { std.sys.SystemFs } { save_changes(mut app) }
+            provide { ui.WindowHost } {
+                ui.android.Surface.frame_with(mut app.surface, app.state, handle) { s, mut v => framed(s, mut v, top, bottom) }
+            }
+        }
+        provide { std.sys.SystemFs } { habits_core.handoff(mut app.state) }
+        let dirty = app.dirty
+        app.dirty = false
+        ui.android.Surface.requests(app.surface, 0u32, dirty)
+    }
+    match result {
+        .Some(flags) => flags
+        .None => 0u32
+    }
+}
+
+@export("blood_android_snapshot")
+pub fn blood_android_snapshot(handle: u64, mut out: [u8]) -> u64 {
+    let packed = std.hot.try_with_box_mut<App, str>(handle) { mut app => bloodyfanguikit.pack(app.state, habits_core.VERSION) }
+    let .Some(text) = packed else { return 0u64 }
+    let data = std.bytes.of_str(text)
+    if out.len >= data.len() {
+        for i in 0..data.len() { out[i] = data[i] }
+    }
+    data.len()
+}
+
+pub fn main() -> u8 { 0u8 }

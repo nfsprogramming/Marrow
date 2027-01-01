@@ -1,0 +1,68 @@
+namespace habits_core
+
+const ABOUT: u64 = 1
+/// Taps that fill the vessel once.
+const GOAL: u64 = 10
+
+@derive(Copy, Eq) pub enum Msg { Add, Reset, Light, About, Back }
+
+@derive(std.Json)
+pub struct State {
+    pub nav: bloodyfanguikit.Nav = bloodyfanguikit.Nav {}
+    pub count: u64 = 0
+    pub light: bool = false
+}
+
+pub fn draw(s: State, mut v: ui.View<Msg>) {
+    let theme: ui.tokens.Theme = if s.light { .Light } else { .Dark }
+    bloodyfanguikit.screen(mut v, "screen", theme) { mut v =>
+        if s.nav.current() == .Some(ABOUT) {
+            bloodyfanguikit.back_bar(mut v, "bar", "About", theme, .Back)
+            bloodyfanguikit.content(mut v, "about") { mut v =>
+                v.text("made", "Made with bloodyfanguikit", ui.StyleId.none())
+            }
+        } else {
+            bloodyfanguikit.app_bar_noted(mut v, "bar", "Habits", "${s.count} taps", theme)
+            bloodyfanguikit.content(mut v, "home") { mut v =>
+                v.col("hero", ui.Box { h: .Hug, align: .Center }) { mut v =>
+                    // Full on every tenth tap, then it starts again.
+                    let part = if s.count > 0 && s.count % GOAL == 0 { GOAL } else { s.count % GOAL }
+                    bloodyfanguikit.liquid_gauge(mut v, "gauge", bloodyfanguikit.fraction(part, GOAL), 160.0, theme)
+                }
+                bloodyfanguikit.stat_tiles(mut v, "totals", ["Taps", "Rounds"], ["${s.count}", "${s.count / GOAL}"], theme)
+                bloodyfanguikit.action(mut v, "add", "Add one", theme, .Add)
+                bloodyfanguikit.button(mut v, "reset", "Reset", .Secondary, true, theme, .Reset)
+                bloodyfanguikit.button(mut v, "about", "About", .Secondary, true, theme, .About)
+                bloodyfanguikit.button(mut v, "light", if s.light { "Light theme: on" } else { "Light theme: off" }, .Secondary, true, theme, .Light)
+            }
+        }
+    }
+}
+
+/// Closes a screen. Returns false if there was nothing to close.
+pub fn back(mut s: State) -> bool {
+    s.nav.back()
+}
+
+pub fn apply(mut s: State, msg: Msg) {
+    match msg {
+        .Add => s.count += 1
+        .Reset => s.count = 0
+        .Light => s.light = !s.light
+        .About => s.nav.push(ABOUT)
+        .Back => { let _ = back(mut s) }
+    }
+}
+
+// Android hooks for backup and restore. Fill these in to support them.
+pub fn opened(mut s: State) {}
+pub fn handoff(mut s: State) {}
+pub fn copied(mut s: State, ok: bool) {}
+pub fn receive(mut s: State) {}
+
+// The Android host reports the local date here.
+pub fn new_day(mut s: State, day: u64) {}
+
+// The Android host reports how far the phone is turned here, in thousandths of
+// a radian. Pass it to liquid_gauge_tilted to keep water level.
+pub fn tilt(mut s: State, mrad: i32) {}

@@ -1,0 +1,127 @@
+namespace habits_core
+
+// Backup goes through the clipboard. The app and the Android host exchange it in
+// small files in the app's private folder.
+pub const COPY_FILE: str = "backup.out"
+pub const PASTE_REQUEST: str = "paste.request"
+pub const PASTE_FILE: str = "paste.in"
+
+const MAX_DAYS: u64 = 3650
+const MAX_COUNT: u64 = 1_000_000_000
+const MAX_DAY_NUM: u64 = 1_000_000
+
+fn valid_track(today: u64, goal: u64, days: [u64], past_goals: [u64], past_dates: [u64]) -> bool {
+    if goal == 0 || goal > MAX_COUNT || today > MAX_COUNT { return false }
+    if days.len() > MAX_DAYS || past_goals.len() > MAX_DAYS || past_dates.len() > MAX_DAYS { return false }
+    for i in 0..days.len() {
+        if days[i] > MAX_COUNT { return false }
+    }
+    for i in 0..past_goals.len() {
+        if past_goals[i] == 0 || past_goals[i] > MAX_COUNT { return false }
+    }
+    for i in 0..past_dates.len() {
+        if past_dates[i] > MAX_DAY_NUM { return false }
+    }
+    true
+}
+
+/// The state without open screens or messages, as backup text.
+fn backup_text(s: State) -> str {
+    let text = bloodyfanguikit.pack(s, VERSION)
+    let .Ok(copy) = bloodyfanguikit.unpack<State>(text, VERSION) else { return text }
+    copy.nav = bloodyfanguikit.Nav {}
+    copy.asking = 0
+    copy.wants = 0
+    copy.note = 0
+    bloodyfanguikit.pack(copy, VERSION)
+}
+
+/// Passes a pending "Copy backup" or "Restore" tap to the host.
+pub fn handoff(mut s: State) needs { std.sys.Fs } {
+    if s.wants == 0 { return }
+    let copying = s.wants == 1
+    s.wants = 0
+    try {
+        if copying {
+            std.sys.write_text(COPY_FILE, backup_text(s))?
+        } else {
+            std.sys.write_text(PASTE_REQUEST, "1")?
+        }
+    } catch {
+        std.sys.IoError { .. } => s.note = if copying { 4 } else { 3 }
+    }
+}
+
+/// The host reports whether the backup reached the clipboard.
+pub fn copied(mut s: State, ok: bool) {
+    s.note = if ok { 1 } else { 4 }
+}
+
+/// Replaces the data with the pasted backup. Anything else changes nothing.
+pub fn receive(mut s: State) needs { std.sys.Fs } {
+    let found = try {
+        bloodyfanguikit.load<State>(PASTE_FILE, VERSION)?
+    } catch { std.sys.IoError { .. } => bloodyfanguikit.Loaded<State>.Corrupt }
+    match found {
+        .Ok(b) => {
+            let whole = b.picked < COUNT && b.day <= MAX_DAY_NUM && (b.parked.is_empty() || b.parked.len() == COUNT) && valid_track(b.today, b.goal, b.days, b.past_goals, b.past_dates)
+            if whole {
+                for i in 0..b.parked.len() {
+                    if !valid_track(b.parked[i].today, b.parked[i].goal, b.parked[i].days, b.parked[i].past_goals, b.parked[i].past_dates) {
+                        whole = false
+                    }
+                }
+            }
+            if !whole {
+                s.note = 3
+                return
+            }
+            s.today = b.today
+            s.goal = b.goal
+            s.light = b.light
+            s.picked = b.picked
+            s.days = []
+            for i in 0..b.days.len() { s.days.push(b.days[i]) }
+            s.parked = []
+            for i in 0..b.parked.len() {
+                let days: Vec<u64> = []
+                for d in 0..b.parked[i].days.len() { days.push(b.parked[i].days[d]) }
+                let past_goals: Vec<u64> = []
+                for d in 0..b.parked[i].past_goals.len() { past_goals.push(b.parked[i].past_goals[d]) }
+                let past_dates: Vec<u64> = []
+                for d in 0..b.parked[i].past_dates.len() { past_dates.push(b.parked[i].past_dates[d]) }
+                s.parked.push(Track { today: b.parked[i].today, goal: b.parked[i].goal, days, past_goals, past_dates })
+            }
+            s.past_goals = []
+            for i in 0..b.past_goals.len() { s.past_goals.push(b.past_goals[i]) }
+            s.day = b.day
+            s.past_dates = []
+            for i in 0..b.past_dates.len() { s.past_dates.push(b.past_dates[i]) }
+            s.note = 2
+        }
+        .Missing => s.note = 3
+        .OtherVersion(_) => s.note = 3
+        .Corrupt => s.note = 3
+    }
+}
+
+/// Called once on open: drops old messages and turns on the backup buttons.
+pub fn opened(mut s: State) {
+    // Don't reopen on a half-answered question.
+    s.asking = 0
+    s.wants = 0
+    s.note = 0
+    s.portable = true
+}
+
+fn note_text(note: u64) -> str {
+    if note == 1 {
+        "Backup copied. Paste it into a note to keep it."
+    } else if note == 2 {
+        "Backup restored."
+    } else if note == 3 {
+        "The clipboard has no backup. Copy it, then try again."
+    } else {
+        "Could not copy the backup."
+    }
+}

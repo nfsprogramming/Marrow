@@ -1,0 +1,65 @@
+namespace habits_core
+
+/// Every listed button must be at least 48 x 48 points and inside the screen's
+/// width, on a small, a common and a large phone.
+fn check_targets(s: State, ids: [ui.Id]) {
+    for size in [(320.0f32, 568.0f32), (360.0, 640.0), (412.0, 915.0)] {
+        let w = ui.Scene.open<Msg>(512, size.0, size.1)
+        let shell = ui.Window.headless(.Dark)
+        let text = ui.OutlineText {}
+        let _ = w.step_with(s, mut shell, text, draw)
+        for i in 0..ids.len() {
+            let .Some(r) = w.rect_of(ids[i]) else { assert false; return }
+            assert r.w >= 48.0 && r.h >= 48.0 && r.x >= 0.0 && r.x + r.w <= size.0
+        }
+    }
+}
+
+test "home buttons are big enough on every phone size" {
+    let s = State {}
+    apply(mut s, .Add(999999))
+    let root = ui.key("screen")
+    let dock = root.child("tabs").child("float")
+    check_targets(s, [
+        root.child("bar").index(1).child("habit").child("press"), root.child("bar").index(2).child("habit").child("press"),
+        root.child("bar").child("gear").child("open").child("press"),
+        dock.child("raised").child("add").child("press"), dock.child("tabs").child("row").child("first"),
+        dock.child("tabs").child("row").child("second"),
+    ])
+}
+
+test "settings and back buttons are big enough" {
+    let s = State {}
+    apply(mut s, .Tab(2))
+    let goal = ui.key("screen").child("settings").child("prefs").child("goal")
+    check_targets(s, [goal.child("less"), goal.child("more")])
+    let h = State {}
+    apply(mut h, .History)
+    check_targets(h, [ui.key("screen").child("bar").child("back")])
+}
+
+test "a long history lists only the newest days and keeps the rest" {
+    let s = State {}
+    for i in 0..40 { apply(mut s, .Finish) }
+    apply(mut s, .History)
+    let w = ui.Scene.open<Msg>(512, 360.0, 640.0)
+    let shell = ui.Window.headless(.Dark)
+    let text = ui.OutlineText {}
+    let _ = w.step_with(s, mut shell, text, draw)
+    let list = ui.key("screen").child("history")
+    assert w.rect_of(list.child("days").index(29).child("day")) is .Some(_)
+    assert w.rect_of(list.child("days").index(30).child("day")) is .None
+    assert s.days.len() == 40
+}
+
+test "bottom tab labels get their full width on a small phone" {
+    let s = State {}
+    let w = ui.Scene.open<Msg>(512, 320.0, 568.0)
+    let shell = ui.Window.headless(.Dark)
+    let text = ui.OutlineText {}
+    let _ = w.step_with(s, mut shell, text, draw)
+    let tabs = ui.key("screen").child("tabs").child("float").child("tabs").child("row")
+    let .Some(r) = w.rect_of(tabs.child("second")) else { assert false; return }
+    // "Overview" needs about this much beside its picture.
+    assert r.w >= 68.0 && r.h >= 48.0
+}

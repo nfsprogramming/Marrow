@@ -1,0 +1,128 @@
+namespace bloodyfanguikit
+
+pub enum Tone { Primary, Secondary, Ghost }
+
+/// A button `TOUCH` points tall. `fill` stretches it across the available width.
+pub fn button<Msg>(mut v: ui.View<Msg>, key: str, label: str, tone: Tone, fill: bool, theme: ui.tokens.Theme, move msg: Msg) {
+    padded(mut v, key, label, tone, fill, 18.0, TOUCH, theme, .None, move msg)
+}
+
+fn padded<Msg>(mut v: ui.View<Msg>, key: str, label: str, tone: Tone, fill: bool, side: f32, tall: f32, theme: ui.tokens.Theme, paint: Option<ui.Color>, move msg: Msg) {
+    let p = palette(theme)
+    let accent = match paint { .Some(ink) => ink, .None => p.accent }
+    let (bg, fg) = match tone {
+        // Wine on a pale fill, blush on a dark one, so the label always reads.
+        .Primary => (accent, if 0.21 * accent.r + 0.72 * accent.g + 0.07 * accent.b > 0.35 { wine() } else { blush() })
+        .Secondary => (if theme is ui.tokens.Theme.Light { ui.Color.from_rgb(0xedb6c3u32, 1.0) } else { milk() }, p.text)
+        .Ghost => (ui.Color.clear(), p.text)
+    }
+    let id = v.scope_id().child(key)
+    let st = v.style(ui.Style {
+        font: ui.Font.aligned(if tall > TOUCH { 17.0 } else { 15.0 }, ui.FACE_MEDIUM, .Center)
+        bg: .Some(bg)
+        pressed_bg: .Some(accent.with_alpha(0.55))
+        color: .Some(fg)
+        radius: tall / 2.0
+        pad: ui.Insets.xy(side, 14.0)
+        focus_for: id
+        animate: true
+    })
+    // A one-character label such as "+" would otherwise be narrower than a finger.
+    let w: ui.Sizing = if fill { .Fill } else if label.len() < 3 { .Fixed(56.0) } else { .Hug }
+    v.button_box(key, label, w, .Fixed(tall), st, move msg)
+}
+
+/// A question on a sheet at the bottom of the screen, with a confirm button and "Cancel", placed near the
+/// thumb. Draw it in place of the screen content while you are asking.
+pub fn confirm_panel<Msg>(
+    mut v: ui.View<Msg>,
+    key: str,
+    title: str,
+    message: str,
+    confirm: str,
+    theme: ui.tokens.Theme,
+    move yes: Msg,
+    move no: Msg,
+) {
+    let accent = palette(theme).accent
+    confirm_panel_tinted(mut v, key, title, message, confirm, accent, theme, move yes, move no)
+}
+
+/// `confirm_panel` with the confirming button in another colour.
+pub fn confirm_panel_tinted<Msg>(
+    mut v: ui.View<Msg>,
+    key: str,
+    title: str,
+    message: str,
+    confirm: str,
+    ink: ui.Color,
+    theme: ui.tokens.Theme,
+    move yes: Msg,
+    move no: Msg,
+) {
+    let p = palette(theme)
+    let big = v.style(ui.Style { color: .Some(p.text), font: ui.Font.sized(22.0, ui.FACE_SEMIBOLD) })
+    let muted = v.style(ui.Style { color: .Some(p.muted) })
+    // The sheet rises from the bottom edge as it fades in.
+    let sheet = v.style(ui.Style { fade_enter: true, enter_dy: 64.0, animate: true, ..card_style(theme, 32.0) })
+    v.col(key, ui.Box { h: .Fill, pad: ui.Insets.all(12.0), justify: .End }) { mut v =>
+        v.col("sheet", ui.Box { h: .Hug, gap: 12.0, pad: ui.Insets.all(20.0), style: sheet }) { mut v =>
+            v.text("title", title, big)
+            v.text("message", message, muted)
+            padded(mut v, "yes", confirm, .Primary, true, 18.0, TOUCH, theme, .Some(ink), move yes)
+            button(mut v, "no", "Cancel", .Ghost, true, theme, move no)
+        }
+    }
+}
+
+/// One choice out of a few, shown as equal buttons on a shared track.
+pub fn segmented<Msg>(
+    mut v: ui.View<Msg>,
+    key: str,
+    labels: [str],
+    active: u64,
+    theme: ui.tokens.Theme,
+    pick: |u64| -> Msg,
+) {
+    let accent = palette(theme).text
+    segmented_tinted(mut v, key, labels, active, accent, theme, pick)
+}
+
+/// `segmented` with the chosen button in another colour. White text goes on it,
+/// so pick a colour dark enough to read against.
+pub fn segmented_tinted<Msg>(
+    mut v: ui.View<Msg>,
+    key: str,
+    labels: [str],
+    active: u64,
+    ink: ui.Color,
+    theme: ui.tokens.Theme,
+    pick: |u64| -> Msg,
+) {
+    let track = v.style(card_style(theme, 28.0))
+    v.row(key, ui.Box { h: .Hug, gap: 8.0, pad: ui.Insets.all(4.0), style: track }) { mut v =>
+        for i in 0..labels.len() {
+            let tone: Tone = if i == active { .Primary } else { .Ghost }
+            v.col_ix(i, ui.Box { h: .Hug }) { mut v =>
+                // Narrow sides leave room for the label when three choices share a small phone.
+                padded(mut v, "choice", labels[i], tone, true, 4.0, TOUCH, theme, .Some(ink), pick(i))
+            }
+        }
+    }
+}
+
+/// The one button a screen is about: taller and with larger type than the rest.
+pub fn lead<Msg>(mut v: ui.View<Msg>, key: str, label: str, theme: ui.tokens.Theme, move msg: Msg) {
+    padded(mut v, key, label, .Primary, true, 18.0, 56.0, theme, .None, move msg)
+}
+
+/// A quiet, full-width button with narrow sides, for a row of lesser actions
+/// under the main one.
+pub fn minor<Msg>(mut v: ui.View<Msg>, key: str, label: str, theme: ui.tokens.Theme, move msg: Msg) {
+    padded(mut v, key, label, .Secondary, true, 4.0, TOUCH, theme, .None, move msg)
+}
+
+/// `lead` in another colour, for a screen with a colour of its own.
+pub fn lead_tinted<Msg>(mut v: ui.View<Msg>, key: str, label: str, ink: ui.Color, theme: ui.tokens.Theme, move msg: Msg) {
+    padded(mut v, key, label, .Primary, true, 18.0, 56.0, theme, .Some(ink), move msg)
+}

@@ -1,0 +1,200 @@
+namespace habits_core
+
+/// The numbers kept for one habit.
+@derive(std.Json)
+pub struct Track {
+    pub today: u64 = 0
+    pub goal: u64 = 8
+    pub days: Vec<u64> = []
+    pub past_goals: Vec<u64> = []
+    pub past_dates: Vec<u64> = []
+}
+
+const COUNT: u64 = 3
+
+fn name(i: u64) -> str { if i == 0 { "Water" } else if i == 1 { "Exercise" } else { "Reading" } }
+fn unit(i: u64) -> str { if i == 0 { "glasses" } else if i == 1 { "minutes" } else { "pages" } }
+/// The unit for `n` of habit `i`: "1 glass", "2 glasses".
+fn units(i: u64, n: u64) -> str {
+    if n != 1 { unit(i) } else if i == 0 { "glass" } else if i == 1 { "minute" } else { "page" }
+}
+/// Every habit fills with the same green; its picture tells them apart.
+fn ink(i: u64) -> ui.Color { bloodyfanguikit.kelly() }
+/// The deeper green for rings, bars and dots on cards.
+fn mark(i: u64) -> ui.Color { bloodyfanguikit.leaf() }
+/// How many habits have reached today's goal.
+fn goals_done(s: State) -> u64 {
+    let done = 0u64
+    for i in 0..COUNT {
+        if level_of(s, i) >= 1.0 { done += 1 }
+    }
+    done
+}
+
+/// The mean of the last seven finished days, to the nearest whole number.
+/// 0 when there are none.
+fn recent_average(days: Vec<u64>) -> u64 {
+    let start = if days.len() > 7 { days.len() - 7 } else { 0 }
+    let count = days.len() - start
+    if count == 0 { return 0 }
+    let sum = 0u64
+    for i in start..days.len() { sum += days[i] }
+    (sum + count / 2) / count
+}
+fn glyph(i: u64) -> bloodyfanguikit.Glyph {
+    if i == 0 { .Drop } else if i == 1 { .Dumbbell } else { .Book }
+}
+/// Today's count for habit `i`, on screen or parked.
+fn count_of(s: State, i: u64) -> u64 {
+    if i == s.picked { s.today } else if i < s.parked.len() { s.parked[i].today } else { 0 }
+}
+
+fn goal_for(s: State, i: u64) -> u64 {
+    if i == s.picked { s.goal } else if i < s.parked.len() { s.parked[i].goal } else { first_goal(i) }
+}
+
+/// Habit `i`'s finished days and the goal each was held to.
+fn log_of(s: State, i: u64) -> (Vec<u64>, Vec<u64>) {
+    let days: Vec<u64> = []
+    let goals: Vec<u64> = []
+    if i == s.picked {
+        for d in 0..s.days.len() {
+            days.push(s.days[d])
+            goals.push(goal_of(s, d))
+        }
+    } else if i < s.parked.len() {
+        for d in 0..s.parked[i].days.len() {
+            days.push(s.parked[i].days[d])
+            goals.push(if d < s.parked[i].past_goals.len() { s.parked[i].past_goals[d] } else { s.parked[i].goal })
+        }
+    }
+    (days, goals)
+}
+
+/// One step for habit `i` without changing which habit is on screen.
+fn add_to(mut s: State, i: u64) {
+    let shown = s.picked
+    switch_to(mut s, i)
+    if s.picked != i { return }
+    let inc = step(i)
+    s.today = if s.today <= MAX_COUNT - inc { s.today + inc } else { MAX_COUNT }
+    switch_to(mut s, shown)
+}
+/// Takes one step back from habit `i` without changing which is on screen.
+fn take_from(mut s: State, i: u64) {
+    let shown = s.picked
+    switch_to(mut s, i)
+    if s.picked != i { return }
+    s.today -= if s.today < step(i) { s.today } else { step(i) }
+    switch_to(mut s, shown)
+}
+/// The sum of up to seven days ending just before index `end`.
+fn week_total(days: Vec<u64>, end: u64) -> u64 {
+    let start = if end > 7 { end - 7 } else { 0 }
+    let sum = 0u64
+    for i in start..end { sum += days[i] }
+    sum
+}
+/// How far along habit `i` is today, from 0 to 1.
+fn level_of(s: State, i: u64) -> f32 {
+    if i == s.picked { return bloodyfanguikit.fraction(s.today, s.goal) }
+    if i >= s.parked.len() { return 0.0 }
+    bloodyfanguikit.fraction(s.parked[i].today, s.parked[i].goal)
+}
+/// How much one tap adds, and how far the goal moves.
+fn step(i: u64) -> u64 { if i == 0 { 1 } else if i == 1 { 10 } else { 5 } }
+fn add_label(i: u64) -> str { if i == 0 { "Add a glass" } else if i == 1 { "Add 10 minutes" } else { "Add 5 pages" } }
+fn first_goal(i: u64) -> u64 { if i == 0 { 8 } else if i == 1 { 30 } else { 20 } }
+
+/// Puts habit `i` on screen and parks the current one.
+fn switch_to(mut s: State, i: u64) {
+    if i == s.picked || i >= COUNT { return }
+    while s.parked.len() < COUNT { s.parked.push(Track { goal: first_goal(s.parked.len()) }) }
+    let days: Vec<u64> = []
+    for d in 0..s.days.len() { days.push(s.days[d]) }
+    let past_goals: Vec<u64> = []
+    for d in 0..s.past_goals.len() { past_goals.push(s.past_goals[d]) }
+    let past_dates: Vec<u64> = []
+    for d in 0..s.past_dates.len() { past_dates.push(s.past_dates[d]) }
+    s.parked[s.picked] = Track { today: s.today, goal: s.goal, days, past_goals, past_dates }
+    let next: Vec<u64> = []
+    for d in 0..s.parked[i].days.len() { next.push(s.parked[i].days[d]) }
+    s.today = s.parked[i].today
+    s.goal = s.parked[i].goal
+    let next_goals: Vec<u64> = []
+    for d in 0..s.parked[i].past_goals.len() { next_goals.push(s.parked[i].past_goals[d]) }
+    s.days = next
+    s.past_goals = next_goals
+    let next_dates: Vec<u64> = []
+    for d in 0..s.parked[i].past_dates.len() { next_dates.push(s.parked[i].past_dates[d]) }
+    s.past_dates = next_dates
+    s.picked = i
+}
+
+/// The totals History shows. Today counts once it reaches the goal, and an
+/// unfinished today does not break a run.
+@derive(Copy)
+struct Tally {
+    met: u64
+    streak: u64
+    longest: u64
+    best: u64
+}
+
+/// Works the goals out once for all four totals.
+fn tally(s: State) -> Tally {
+    let goals = day_goals(s)
+    let done: u64 = if s.today >= s.goal { 1 } else { 0 }
+    let streak = bloodyfanguikit.streak_each(s.days, goals) + done
+    let past = bloodyfanguikit.longest_streak_each(s.days, goals)
+    let top = bloodyfanguikit.best(s.days)
+    Tally {
+        met: bloodyfanguikit.days_met_each(s.days, goals) + done
+        streak
+        longest: if streak > past { streak } else { past }
+        best: if s.today > top { s.today } else { top }
+    }
+}
+
+/// What is left today, and the run of finished days that reached the goal.
+fn status(s: State) -> str {
+    let run = tally(s).streak
+    let left = if s.today >= s.goal { "Goal reached" } else { "${s.goal - s.today} to go" }
+    if run == 0 { left } else { "$left. Streak: $run" }
+}
+
+/// Days saved before goals were recorded count under the current goal.
+fn goal_of(s: State, day: u64) -> u64 {
+    if day < s.past_goals.len() { s.past_goals[day] } else { s.goal }
+}
+
+fn day_goals(s: State) -> Vec<u64> {
+    let goals: Vec<u64> = []
+    for i in 0..s.days.len() { goals.push(goal_of(s, i)) }
+    goals
+}
+
+/// Records the current goal for days that have none, before the goal changes.
+fn keep_goals(mut s: State) {
+    while s.past_goals.len() < s.days.len() { s.past_goals.push(s.goal) }
+}
+
+/// Takes the last finished day back, if nothing has been counted since.
+fn reopen(mut s: State) {
+    if s.today != 0 || s.days.is_empty() { return }
+    keep_goals(mut s)
+    keep_dates(mut s)
+    let last = s.days.len() - 1
+    s.today = s.days[last]
+    let days: Vec<u64> = []
+    let goals: Vec<u64> = []
+    let dates: Vec<u64> = []
+    for i in 0..last {
+        days.push(s.days[i])
+        goals.push(s.past_goals[i])
+        dates.push(s.past_dates[i])
+    }
+    s.days = days
+    s.past_goals = goals
+    s.past_dates = dates
+}

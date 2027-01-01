@@ -1,0 +1,35 @@
+namespace bloodyfanguikit
+
+test "history numbers" {
+    let days: Vec<u64> = [8, 3, 9, 8]
+    assert days_met(days, 8) == 3
+    assert streak(days, 8) == 2
+    assert best(days) == 9
+    let none: Vec<u64> = []
+    assert streak(none, 8) == 0 && best(none) == 0
+}
+
+test "each day is judged by its own goal" {
+    let days: Vec<u64> = [8, 8, 9]
+    let goals: Vec<u64> = [8, 10, 8]
+    assert days_met_each(days, goals) == 2
+    assert streak_each(days, goals) == 1
+}
+
+test "large counts are shortened to fit" {
+    assert short_count(0) == "0" && short_count(9999) == "9999"
+    assert short_count(10000) == "10k" && short_count(999999) == "999k"
+    assert short_count(1000000) == "1M" && short_count(2000000000) == "999M+"
+}
+
+test "the longest streak may be in the past" {
+    assert longest_streak_each([5u64, 5, 5, 1, 5], [5u64, 5, 5, 5, 5]) == 3
+    assert longest_streak_each([1u64], [5u64]) == 0
+}
+
+test "a change is put in words" {
+    assert change_text(10, 10) == "Same as the 7 before"
+    assert change_text(3, 0) == "Up from nothing"
+    assert change_text(15, 10) == "Up 50% on the 7 before"
+    assert change_text(0, 8) == "Down 100% on the 7 before"
+}

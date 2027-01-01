@@ -1,0 +1,251 @@
+namespace bloodyfanguikit
+
+/// How many entries reach `goal`.
+pub fn days_met(values: [u64], goal: u64) -> u64 {
+    let n = 0u64
+    for i in 0..values.len() {
+        if values[i] >= goal { n += 1 }
+    }
+    n
+}
+
+/// How many entries in a row, counting back from the newest, reach `goal`.
+pub fn streak(values: [u64], goal: u64) -> u64 {
+    let n = 0u64
+    while n < values.len() && values[values.len() - 1 - n] >= goal { n += 1 }
+    n
+}
+
+/// `days_met` where each entry had its own goal. `goals` is as long as `values`.
+pub fn days_met_each(values: [u64], goals: [u64]) -> u64 {
+    let n = 0u64
+    for i in 0..values.len() {
+        if values[i] >= goals[i] { n += 1 }
+    }
+    n
+}
+
+/// `streak` where each entry had its own goal. `goals` is as long as `values`.
+pub fn streak_each(values: [u64], goals: [u64]) -> u64 {
+    let n = 0u64
+    while n < values.len() && values[values.len() - 1 - n] >= goals[values.len() - 1 - n] { n += 1 }
+    n
+}
+
+/// The largest entry, or 0 when there are none.
+pub fn best(values: [u64]) -> u64 {
+    let top = 0u64
+    for i in 0..values.len() {
+        if values[i] > top { top = values[i] }
+    }
+    top
+}
+
+/// Bars for the newest 7 entries, oldest on the left. Bars that reach `goal`
+/// use the accent color.
+pub fn bar_chart<Msg>(mut v: ui.View<Msg>, key: str, values: [u64], goal: u64, height: f32, theme: ui.tokens.Theme) {
+    let goals: Vec<u64> = []
+    for i in 0..values.len() { goals.push(goal) }
+    bar_chart_each(mut v, key, values, goals, height, theme)
+}
+
+/// `bar_chart` where each entry had its own goal. `goals` is as long as `values`.
+/// Each bar has its value under it; values of 10000 and up are shortened, as by `short_count`.
+pub fn bar_chart_each<Msg>(mut v: ui.View<Msg>, key: str, values: [u64], goals: [u64], height: f32, theme: ui.tokens.Theme) {
+    let accent = palette(theme).accent
+    bar_chart_tinted(mut v, key, values, goals, height, accent, theme)
+}
+
+/// `bar_chart_each` with bars of another colour.
+pub fn bar_chart_tinted<Msg>(
+    mut v: ui.View<Msg>,
+    key: str,
+    values: [u64],
+    goals: [u64],
+    height: f32,
+    accent: ui.Color,
+    theme: ui.tokens.Theme,
+) {
+    let top = if best(values) > best(goals) { best(values) } else { best(goals) }
+    let start = if values.len() > 7 { values.len() - 7 } else { 0 }
+    let met = v.style(ui.Style { bg: .Some(accent), radius: 6.0 })
+    let short = v.style(ui.Style { bg: .Some(accent.with_alpha(0.55)), radius: 6.0 })
+    let p = palette(theme)
+    let count = v.style(ui.Style { color: .Some(p.muted), font: ui.Font.aligned(11.0, ui.FACE_MEDIUM, .Center) })
+    // The labels come out of `height`, so the chart takes the room asked for.
+    let tall = if height > 20.0 { height - 20.0 } else { 0.0 }
+    v.row(key, ui.Box { h: .Fixed(height), gap: 8.0, align: .End }) { mut v =>
+        for i in start..values.len() {
+            // Bars grow or shrink into place when the numbers change.
+            let h = tall * v.spring("bar$i", fraction(values[i], top), motion.REFLOW)
+            v.col_ix(i, ui.Box { h: .Hug, gap: 4.0, align: .Center }) { mut v =>
+                v.rect("bar", ui.Box { h: .Fixed(if h < 4.0 { 4.0 } else { h }), style: if values[i] >= goals[i] { met } else { short } })
+                v.text("count", short_count(values[i]), count)
+            }
+        }
+    }
+}
+
+/// `n` in at most four characters where space is tight: 9999, then "10k" up to
+/// "999k", then "1M" upward. Shortened numbers are rounded down.
+pub fn short_count(n: u64) -> str {
+    if n < 10000 { "$n" }
+    else if n < 1000000 { "${n / 1000}k" }
+    else if n < 1000000000 { "${n / 1000000}M" }
+    else { "999M+" }
+}
+
+/// The newest 35 entries as five rows of seven squares, reading like text, so
+/// the newest is always bottom right. A square is solid once its goal is met,
+/// fainter the further it fell short, and grey for zero or no entry. `goals` is
+/// as long as `values`.
+pub fn heat_grid<Msg>(
+    mut v: ui.View<Msg>,
+    key: str,
+    values: [u64],
+    goals: [u64],
+    width: f32,
+    ink: ui.Color,
+    theme: ui.tokens.Theme,
+) {
+    let empty = palette(theme).text.with_alpha(0.16)
+    let count = if values.len() > 35 { 35 } else { values.len() }
+    let start = values.len() - count
+    let cell = (width - 6.0 * 6.0) / 7.0
+    // Squares before the first entry, when there are fewer than 35.
+    let blank = 35 - count
+    v.col(key, ui.Box { h: .Hug }) { mut v =>
+        v.canvas("squares", ui.Size { w: width, h: 5.0 * 20.0 + 4.0 * 6.0 }) { mut c, t =>
+            for i in 0u64..35u64 {
+                let x = (i % 7).to_f32() * (cell + 6.0)
+                let y = (i / 7).to_f32() * 26.0
+                let color = if i < blank {
+                    empty
+                } else {
+                    let n = start + i - blank
+                    if values[n] == 0 {
+                        empty
+                    } else if values[n] >= goals[n] {
+                        ink
+                    } else {
+                        ink.with_alpha(0.2 + 0.4 * fraction(values[n], goals[n]))
+                    }
+                }
+                let a = ui.canvas.Pt.new(x, y)
+                let b = ui.canvas.Pt.new(x + cell, y)
+                let d = ui.canvas.Pt.new(x + cell, y + 20.0)
+                let e = ui.canvas.Pt.new(x, y + 20.0)
+                c.tri_solid(a, b, d, color, 0u32)
+                c.tri_solid(a, d, e, color, 0u32)
+            }
+        }
+    }
+}
+
+/// The longest run of entries in a row that reached their goal, anywhere in the
+/// log. `goals` is as long as `values`.
+pub fn longest_streak_each(values: [u64], goals: [u64]) -> u64 {
+    let longest = 0u64
+    let run = 0u64
+    for i in 0..values.len() {
+        if values[i] >= goals[i] { run += 1 } else { run = 0 }
+        if run > longest { longest = run }
+    }
+    longest
+}
+
+/// A named row of seven dots for the newest seven entries, newest on the right.
+/// A dot is solid once its goal is met, faint if it fell short, and grey for
+/// zero or no entry. `goals` is as long as `values`.
+pub fn week_dots<Msg>(
+    mut v: ui.View<Msg>,
+    key: str,
+    label: str,
+    values: [u64],
+    goals: [u64],
+    width: f32,
+    ink: ui.Color,
+    theme: ui.tokens.Theme,
+) {
+    let p = palette(theme)
+    let name = v.style(ui.Style { color: .Some(p.text), font: ui.Font.sized(14.0, ui.FACE_MEDIUM) })
+    let empty = p.text.with_alpha(0.16)
+    let count = if values.len() > 7 { 7 } else { values.len() }
+    let start = values.len() - count
+    let blank = 7 - count
+    let cell = (width - 80.0) / 7.0
+    let radius: f32 = if cell < 22.0 { cell * 0.4 } else { 9.0 }
+    v.row(key, ui.Box { h: .Fixed(32.0), gap: 8.0, align: .Center }) { mut v =>
+        v.col("label", ui.Box { w: .Fixed(72.0), h: .Hug }) { mut v => v.text("text", label, name) }
+        v.col("week", ui.Box { w: .Fixed(width - 80.0), h: .Hug }) { mut v =>
+            v.canvas("dots", ui.Size { w: width - 80.0, h: 20.0 }) { mut c, t =>
+                for i in 0u64..7u64 {
+                    let color = if i < blank {
+                        empty
+                    } else {
+                        let n = start + i - blank
+                        if values[n] == 0 { empty } else if values[n] >= goals[n] { ink } else { ink.with_alpha(0.3) }
+                    }
+                    let x = cell * (i.to_f32() + 0.5)
+                    let centre = ui.canvas.Pt.new(x, 10.0)
+                    for side in 0u64..12u64 {
+                        let a0 = 2.0 * PI * side.to_f32() / 12.0
+                        let a1 = 2.0 * PI * (side + 1).to_f32() / 12.0
+                        let a = ui.canvas.Pt.new(x + radius * a0.cos(), 10.0 + radius * a0.sin())
+                        let b = ui.canvas.Pt.new(x + radius * a1.cos(), 10.0 + radius * a1.sin())
+                        c.tri_solid(centre, a, b, color, 0u32)
+                    }
+                }
+            }
+        }
+    }
+}
+
+/// A line through the newest 30 entries, shaded underneath, with a fainter line
+/// for each one's goal. Draws nothing for fewer than two entries. `goals` is as
+/// long as `values`.
+pub fn trend_line<Msg>(
+    mut v: ui.View<Msg>,
+    key: str,
+    values: [u64],
+    goals: [u64],
+    width: f32,
+    height: f32,
+    ink: ui.Color,
+    theme: ui.tokens.Theme,
+) {
+    if values.len() < 2 { return }
+    let count = if values.len() > 30 { 30 } else { values.len() }
+    let start = values.len() - count
+    let top: u64 = 1
+    for i in start..values.len() {
+        if values[i] > top { top = values[i] }
+        if goals[i] > top { top = goals[i] }
+    }
+    let goal_ink = palette(theme).text.with_alpha(0.16)
+    v.col(key, ui.Box { h: .Hug }) { mut v =>
+        v.canvas("plot", ui.Size { w: width, h: height }) { mut c, t =>
+            let step = (width - 8.0) / (count - 1).to_f32()
+            // Four points of margin keep the line's thickness inside the box.
+            let rise = height - 8.0
+            for i in 1..count {
+                let x0 = 4.0 + step * (i - 1).to_f32()
+                let x1 = 4.0 + step * i.to_f32()
+                let y0 = height - 4.0 - rise * fraction(values[start + i - 1], top)
+                let y1 = height - 4.0 - rise * fraction(values[start + i], top)
+                let a = ui.canvas.Pt.new(x0, y0)
+                let b = ui.canvas.Pt.new(x1, y1)
+                let d = ui.canvas.Pt.new(x1, height)
+                let e = ui.canvas.Pt.new(x0, height)
+                let shade = ink.with_alpha(0.3)
+                let gone = ink.with_alpha(0.0)
+                c.tri(a, b, d, shade, shade, gone, 0u32)
+                c.tri(a, d, e, shade, gone, gone, 0u32)
+                let g0 = height - 4.0 - rise * fraction(goals[start + i - 1], top)
+                let g1 = height - 4.0 - rise * fraction(goals[start + i], top)
+                c.line(ui.canvas.Pt.new(x0, g0), ui.canvas.Pt.new(x1, g1), ui.canvas.StrokeStyle { width: 1.5, ink: goal_ink })
+                c.line(a, b, ui.canvas.StrokeStyle { width: 3.0, ink })
+            }
+        }
+    }
+}

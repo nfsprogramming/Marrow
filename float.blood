@@ -1,0 +1,274 @@
+namespace bloodyfanguikit
+
+/// The four colours of the floating look, and the card white.
+pub fn wine() -> ui.Color { ui.Color.from_rgb(0x4a0f24u32, 1.0) }
+pub fn blush() -> ui.Color { ui.Color.from_rgb(0xf6cbd4u32, 1.0) }
+pub fn kelly() -> ui.Color { ui.Color.from_rgb(0x2dc92au32, 1.0) }
+/// A deeper green for thin marks on blush and white, where `kelly` is too pale.
+pub fn leaf() -> ui.Color { ui.Color.from_rgb(0x1a8a18u32, 1.0) }
+pub fn milk() -> ui.Color { ui.Color.from_rgb(0xfff5f7u32, 1.0) }
+
+/// The colour for text written straight on the screen background. Text on a
+/// card uses `palette(theme).text`.
+pub fn stage(theme: ui.tokens.Theme) -> ui.Color {
+    if theme is ui.tokens.Theme.Light { wine() } else { blush() }
+}
+
+/// A floating card: rounded, with a soft shadow. Its text is the card ink.
+pub fn card_style(theme: ui.tokens.Theme, radius: f32) -> ui.Style {
+    let p = palette(theme)
+    ui.Style {
+        bg: .Some(p.surface)
+        color: .Some(p.text)
+        radius
+        shadow_blur: 6.0
+        shadow_dy: 4.0
+        shadow_alpha: 0.3
+    }
+}
+
+/// A round picture button. `label` is what a screen reader says. `on` fills it
+/// green.
+pub fn icon_button<Msg>(mut v: ui.View<Msg>, key: str, label: str, glyph: Glyph, on: bool, theme: ui.tokens.Theme, move msg: Msg) {
+    let back = if on { kelly() } else { stage(theme).with_alpha(0.14) }
+    let ink = if on { wine() } else { stage(theme) }
+    let clear = v.style(ui.Style {
+        color: .Some(ui.Color.clear())
+        bg: .Some(ui.Color.clear())
+        pressed_bg: .Some(kelly().with_alpha(0.4))
+        radius: 24.0
+    })
+    v.stack(key, ui.Box { w: .Fixed(TOUCH), h: .Fixed(TOUCH) }) { mut v =>
+        v.canvas("art", ui.Size { w: TOUCH, h: TOUCH }) { mut c, _t =>
+            circle(mut c, 24.0, 24.0, 19.0, back)
+            paint_glyph(mut c, 12.0, 12.0, 24.0, glyph, ink)
+        }
+        v.button_box("press", label, .Fixed(TOUCH), .Fixed(TOUCH), clear, move msg)
+    }
+}
+
+/// How much to scale a layout drawn for a 320 x 660 screen.
+pub fn fit<Msg>(mut v: ui.View<Msg>) -> f32 {
+    let across = v.vp().w / 320.0
+    let down = v.vp().h / 660.0
+    let k = if across < down { across } else { down }
+    if k < 0.82 { 0.82 } else if k > 1.2 { 1.2 } else { k }
+}
+
+/// The floating bar at the foot of a screen: two tabs with a raised round add
+/// button between them. The `active` tab sits in a wine capsule, its picture
+/// beside its name; the other has its picture above. Give any number but 0 or 1
+/// when neither is showing. `labels` holds two entries.
+pub fn dock<Msg>(
+    mut v: ui.View<Msg>,
+    key: str,
+    labels: [str],
+    active: u64,
+    add_label: str,
+    theme: ui.tokens.Theme,
+    pick: |u64| -> Msg,
+    move add: Msg,
+) {
+    let k = fit(mut v)
+    let width = v.vp().w - 32.0 * k
+    let cell = 96.0 * k
+    let plate = 62.0 * k
+    let knob = 84.0 * k
+    let tall = 109.0 * k
+    let bar = v.style(ui.Style { bg: .Some(milk()), radius: plate / 2.0, shadow_blur: 6.0, shadow_dy: 5.0, shadow_alpha: 0.3 })
+    let beside = v.style(ui.Style { color: .Some(blush()), font: ui.Font.aligned(12.0 * k, ui.FACE_SEMIBOLD, .Center) })
+    let under = v.style(ui.Style { color: .Some(wine()), font: ui.Font.aligned(11.0 * k, ui.FACE_MEDIUM, .Center) })
+    // The tap areas are see-through; their names are for screen readers, and
+    // what is seen is drawn under them.
+    let tap = v.style(ui.Style {
+        bg: .Some(ui.Color.clear())
+        color: .Some(ui.Color.clear())
+        pressed_bg: .Some(kelly().with_alpha(0.3))
+        radius: 23.0 * k
+    })
+    let plus = v.style(ui.Style {
+        bg: .Some(ui.Color.clear())
+        color: .Some(ui.Color.clear())
+        pressed_bg: .Some(wine().with_alpha(0.25))
+        radius: knob / 2.0
+    })
+    v.col(key, ui.Box { h: .Fixed(137.0 * k), pad: ui.Insets { left: 16.0 * k, top: 0.0, right: 16.0 * k, bottom: 28.0 * k } }) { mut v =>
+        v.stack("float", ui.Box { h: .Fixed(tall) }) { mut v =>
+            v.col("base", ui.Box { h: .Fixed(tall), justify: .End }) { mut v =>
+                v.rect("plate", ui.Box { h: .Fixed(plate), style: bar })
+            }
+            v.col("marks", ui.Box { h: .Fixed(tall), justify: .End }) { mut v =>
+                let fast = motion.Token {
+                    enter: motion.Spring { duration: 0.4, bounce: 0.18 }
+                    exit: motion.Spring { duration: 0.4, bounce: 0.18 }
+                }
+                let at = v.spring("at", if active == 1 { width - cell - 5.0 * k } else { 5.0 * k }, fast)
+                let here = v.spring("here", if active < 2 { 1.0 } else { 0.0 }, fast)
+                v.canvas("capsule", ui.Size { w: width, h: plate }) { mut c, _t =>
+                    if here > 0.02 { capsule(mut c, at, 8.0 * k, cell, 46.0 * k, wine().with_alpha(here)) }
+                    for i in 0u64..2u64 {
+                        let left = if i == 0 { 5.0 * k } else { width - cell - 5.0 * k }
+                        let glyph: Glyph = if i == 0 { .Home } else { .Bars }
+                        if i == active {
+                            paint_glyph(mut c, left + 10.0 * k, 21.0 * k, 20.0 * k, glyph, kelly())
+                        } else {
+                            paint_glyph(mut c, left + cell / 2.0 - 10.0 * k, 13.0 * k, 20.0 * k, glyph, wine())
+                        }
+                    }
+                }
+            }
+            v.col("names", ui.Box { h: .Fixed(tall), justify: .End }) { mut v =>
+                v.row("row", ui.Box { h: .Fixed(plate), pad: ui.Insets.xy(5.0 * k, 0.0) }) { mut v =>
+                    for i in 0u64..2u64 {
+                        let picked = i == active
+                        let room = ui.Insets { left: if picked { 24.0 * k } else { 0.0 }, top: 0.0, right: 0.0, bottom: if picked { 0.0 } else { 10.0 * k } }
+                        let place: ui.Justify = if picked { .Center } else { .End }
+                        v.col_ix(i, ui.Box { w: .Fixed(cell), h: .Fixed(plate), align: .Center, justify: place, pad: room }) { mut v =>
+                            v.text("name", labels[i], if picked { beside } else { under })
+                        }
+                        if i == 0 { v.rect("gap", ui.Box { w: .Fixed(width - 2.0 * cell - 10.0 * k), h: .Fixed(1.0) }) }
+                    }
+                }
+            }
+            v.col("tabs", ui.Box { h: .Fixed(tall), justify: .End }) { mut v =>
+                v.row("row", ui.Box { h: .Fixed(plate), align: .Center, pad: ui.Insets.xy(5.0 * k, 0.0) }) { mut v =>
+                    v.button_box("first", labels[0], .Fixed(cell), .Fixed(48.0), tap, pick(0))
+                    v.rect("gap", ui.Box { w: .Fixed(width - 2.0 * cell - 10.0 * k), h: .Fixed(1.0) })
+                    v.button_box("second", labels[1], .Fixed(cell), .Fixed(48.0), tap, pick(1))
+                }
+            }
+            v.col("raised", ui.Box { h: .Fixed(tall), align: .Center }) { mut v =>
+                v.stack("add", ui.Box { w: .Fixed(knob), h: .Fixed(knob) }) { mut v =>
+                    v.canvas("art", ui.Size { w: knob, h: knob }) { mut c, _t =>
+                        circle(mut c, knob / 2.0, knob / 2.0, 42.0 * k, stage_back(theme))
+                        circle(mut c, knob / 2.0, knob / 2.0, 36.0 * k, kelly())
+                        capsule(mut c, knob / 2.0 - 16.0 * k, knob / 2.0 - 2.0 * k, 32.0 * k, 4.0 * k, wine())
+                        block_at(mut c, knob / 2.0 - 2.0 * k, knob / 2.0 - 16.0 * k, 4.0 * k, 14.0 * k, wine())
+                        block_at(mut c, knob / 2.0 - 2.0 * k, knob / 2.0 + 2.0 * k, 4.0 * k, 14.0 * k, wine())
+                    }
+                    v.button_box("press", add_label, .Fixed(knob), .Fixed(knob), plus, move add)
+                }
+            }
+        }
+    }
+}
+
+/// A rounded card turned by `tilt` radians, with its shadow, `size` points
+/// across. It is only the shape; lay level text over it in a stack.
+pub fn tilted<Msg>(mut v: ui.View<Msg>, key: str, size: ui.Size, tilt: f32, face: ui.Color) {
+    v.canvas(key, size) { mut c, _t =>
+        // The margin leaves room for the turned corners and the shadow.
+        let w = size.w - 12.0
+        let h = size.h - 18.0
+        slab(mut c, size.w / 2.0 + 2.0, size.h / 2.0 + 3.0, w, h, 24.0, tilt, ui.Color.from_rgb(0x1c0309u32, 0.3))
+        slab(mut c, size.w / 2.0, size.h / 2.0 - 2.0, w, h, 24.0, tilt, face)
+    }
+}
+
+priv fn slab(mut c: ui.canvas.Ctx, x: f32, y: f32, w: f32, h: f32, r: f32, tilt: f32, ink: ui.Color) {
+    let middle = ui.canvas.Pt.new(x, y)
+    let cos = tilt.cos()
+    let sin = tilt.sin()
+    let px: f32 = 0.0
+    let py: f32 = 0.0
+    // Around the outline: four corners of seven points, then back to the start.
+    for i in 0u64..29u64 {
+        let n = i % 28
+        let corner = n / 7
+        let a = 1.5707963 * (corner.to_f32() + (n % 7).to_f32() / 6.0)
+        let dx = if corner == 0 || corner == 3 { w / 2.0 - r } else { r - w / 2.0 }
+        let dy = if corner < 2 { h / 2.0 - r } else { r - h / 2.0 }
+        let lx = dx + r * a.cos()
+        let ly = dy + r * a.sin()
+        let nx = x + lx * cos - ly * sin
+        let ny = y + lx * sin + ly * cos
+        if i > 0 { c.tri_solid(middle, ui.canvas.Pt.new(px, py), ui.canvas.Pt.new(nx, ny), ink, 0u32) }
+        px = nx
+        py = ny
+    }
+}
+
+/// A flat disc `size` points across, for a raised vessel or its shadow.
+pub fn disc_shape<Msg>(mut v: ui.View<Msg>, key: str, size: f32, ink: ui.Color) {
+    v.canvas(key, ui.Size { w: size, h: size }) { mut c, _t => round(mut c, size / 2.0, size / 2.0, size / 2.0, 64, ink) }
+}
+
+/// Three small bubbles resting over a vessel `size` points across, riding the
+/// surface as it leans.
+pub fn fizz<Msg>(mut v: ui.View<Msg>, key: str, size: f32, level: f32, lean: f32, ink: ui.Color) {
+    let turned = v.spring("$key-lean", leaning(lean), motion.REFLOW)
+    let slope = turned.sin() / turned.cos()
+    v.canvas(key, ui.Size { w: size, h: size }) { mut c, _t =>
+        if level > 0.15 && level < 0.85 {
+            let top = size * (1.0 - level)
+            circle(mut c, size * 0.28, top - slope * size * (0.28 - 0.5) - size * 0.07, size * 0.026, ink)
+            circle(mut c, size * 0.74, top - slope * size * (0.74 - 0.5) - size * 0.12, size * 0.016, ink)
+            circle(mut c, size * 0.67, top - slope * size * (0.67 - 0.5) - size * 0.04, size * 0.036, ink)
+        }
+    }
+}
+
+/// Steps toward a goal as small capsules, `done` of `total` filled. At most
+/// twelve are drawn, each then standing for an equal share.
+pub fn pips<Msg>(mut v: ui.View<Msg>, key: str, done: u64, total: u64, width: f32, theme: ui.tokens.Theme) {
+    let shown = if total > 12 { 12 } else if total == 0 { 1 } else { total }
+    let level = fraction(done, total) * shown.to_f32()
+    let p = palette(theme)
+    v.col(key, ui.Box { w: .Fixed(width), h: .Hug }) { mut v =>
+        let lit = v.spring("lit", level, motion.REFLOW)
+        v.canvas("row", ui.Size { w: width, h: 10.0 }) { mut c, _t =>
+            let cell = (width - 4.0 * (shown - 1).to_f32()) / shown.to_f32()
+            for i in 0..shown {
+                let left = i.to_f32() * (cell + 4.0)
+                let ink = if lit >= i.to_f32() + 0.5 { p.text } else { p.text.with_alpha(0.22) }
+                capsule(mut c, left, 0.0, cell, 10.0, ink)
+            }
+        }
+    }
+}
+
+/// The screen colour under `theme`, used to cut the add button out of the bar.
+priv fn stage_back(theme: ui.tokens.Theme) -> ui.Color { palette(theme).bg }
+
+priv fn circle(mut c: ui.canvas.Ctx, x: f32, y: f32, r: f32, ink: ui.Color) { round(mut c, x, y, r, 24, ink) }
+
+/// A filled circle of `sides` triangles.
+priv fn round(mut c: ui.canvas.Ctx, x: f32, y: f32, r: f32, sides: u64, ink: ui.Color) {
+    let middle = ui.canvas.Pt.new(x, y)
+    for i in 0..sides {
+        let a0 = 6.2831853 * i.to_f32() / sides.to_f32()
+        let a1 = 6.2831853 * (i + 1).to_f32() / sides.to_f32()
+        let a = ui.canvas.Pt.new(x + r * a0.cos(), y + r * a0.sin())
+        let b = ui.canvas.Pt.new(x + r * a1.cos(), y + r * a1.sin())
+        c.tri_solid(middle, a, b, ink, 0u32)
+    }
+}
+
+priv fn block_at(mut c: ui.canvas.Ctx, x: f32, y: f32, w: f32, h: f32, ink: ui.Color) {
+    let a = ui.canvas.Pt.new(x, y)
+    let b = ui.canvas.Pt.new(x + w, y)
+    let d = ui.canvas.Pt.new(x + w, y + h)
+    let e = ui.canvas.Pt.new(x, y + h)
+    c.tri_solid(a, b, d, ink, 0u32)
+    c.tri_solid(a, d, e, ink, 0u32)
+}
+
+/// A pill: a bar with a half circle on each end, built without overlaps so a
+/// see-through colour stays even.
+priv fn capsule(mut c: ui.canvas.Ctx, x: f32, y: f32, w: f32, h: f32, ink: ui.Color) {
+    let sides: u64 = if h > 20.0 { 12 } else { 4 }
+    let r = h / 2.0
+    block_at(mut c, x + r, y, w - h, h, ink)
+    for end in 0u64..2u64 {
+        let cx = if end == 0 { x + r } else { x + w - r }
+        let from: f32 = if end == 0 { 1.5707963 } else { -1.5707963 }
+        let middle = ui.canvas.Pt.new(cx, y + r)
+        for i in 0..sides {
+            let a0 = from + 3.1415927 * i.to_f32() / sides.to_f32()
+            let a1 = from + 3.1415927 * (i + 1).to_f32() / sides.to_f32()
+            let a = ui.canvas.Pt.new(cx + r * a0.cos(), y + r + r * a0.sin())
+            let b = ui.canvas.Pt.new(cx + r * a1.cos(), y + r + r * a1.sin())
+            c.tri_solid(middle, a, b, ink, 0u32)
+        }
+    }
+}

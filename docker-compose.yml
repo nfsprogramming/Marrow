@@ -1,0 +1,31 @@
+services:
+  builder:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: bloodyfanguikit-builder:0.36.0
+    restart: "no"
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      SIGNING_KEYSTORE: ${SIGNING_KEYSTORE:-}
+      SIGNING_PASSWORD: ${SIGNING_PASSWORD:-}
+      DEBUG_KEYSTORE_PASSWORD: ${DEBUG_KEYSTORE_PASSWORD:-android}
+    volumes:
+      - blood-cache:/home/builder/.blood
+      - apk-out:/out
+    healthcheck:
+      test: ["CMD", "blood", "--version"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 5s
+
+volumes:
+  blood-cache:
+  apk-out:

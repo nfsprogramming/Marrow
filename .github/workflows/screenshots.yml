@@ -1,0 +1,39 @@
+name: Screenshots
+on:
+  push:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  render:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Install rendering dependencies
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq clang-19 mesa-vulkan-drivers libwayland-dev libxcb1-dev libx11-xcb-dev libxkbcommon-dev libxkbcommon-x11-dev libfreetype-dev libharfbuzz-dev libfontconfig-dev
+          curl -fsSL -o wgpu.zip https://github.com/gfx-rs/wgpu-native/releases/download/v29.0.0.0/wgpu-linux-x86_64-release.zip
+          echo "cf614af80f23c6364a13f6569e7ae4ca7367ebf6062e3d3d6e80e205264636b4  wgpu.zip" | sha256sum -c -
+          unzip -q wgpu.zip -d wgpu
+          sudo cp wgpu/lib/libwgpu_native.so /usr/local/lib/
+          sudo mkdir -p /usr/local/include/webgpu
+          sudo cp -r wgpu/include/webgpu/. /usr/local/include/webgpu/
+          sudo ldconfig
+      - name: Install Blood
+        run: |
+          curl -fsSL https://raw.githubusercontent.com/anomalyco/blood/v0.0.26/tools/install/install.sh -o install.sh
+          echo "274a4dcb8b763c0f565110f77aa764f26b1d46dd071cbed569ecf195ede8adb3  install.sh" | sha256sum -c -
+          sh install.sh --version 0.0.26
+          rm install.sh
+          echo "$HOME/.blood/bin" >> "$GITHUB_PATH"
+      - name: Render the screens
+        run: |
+          blood pkg lock
+          CC=clang-19 blood build screenshots.main -o "$RUNNER_TEMP/shot"
+          mkdir shots && cd shots && "$RUNNER_TEMP/shot"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: screenshots
+          path: shots/*.png
+          if-no-files-found: error

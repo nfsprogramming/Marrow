@@ -1,0 +1,115 @@
+namespace bloodyfanguikit
+
+/// The pictures `icon_badge` can draw.
+@derive(Copy, Eq) pub enum Glyph { Drop, Dumbbell, Book, Star, Gear, Home, Bars }
+
+/// A round badge `size` points across with a white picture on it, lit from
+/// above in `ink`.
+pub fn icon_badge<Msg>(mut v: ui.View<Msg>, key: str, glyph: Glyph, size: f32, ink: ui.Color) {
+    v.col(key, ui.Box { w: .Fixed(size), h: .Hug }) { mut v =>
+        v.canvas("art", ui.Size { w: size, h: size }) { mut c, t =>
+            let r = size / 2.0
+            disc(mut c, r, r, r, 24, lighter(ink, 0.35), ink)
+            paint_glyph(mut c, 0.0, 0.0, size, glyph, wine())
+        }
+    }
+}
+
+/// One picture in `ink`, inside a square `size` points across whose top left is
+/// at `x`, `y`.
+fn paint_glyph(mut c: ui.canvas.Ctx, x: f32, y: f32, size: f32, glyph: Glyph, ink: ui.Color) {
+    let mid = size / 2.0
+    match glyph {
+        .Drop => {
+            // A round bottom with a point on top.
+            disc(mut c, x + mid, y + size * 0.58, size * 0.19, 16, ink, ink)
+            let tip = ui.canvas.Pt.new(x + mid, y + size * 0.2)
+            let left = ui.canvas.Pt.new(x + mid - size * 0.165, y + size * 0.485)
+            let right = ui.canvas.Pt.new(x + mid + size * 0.165, y + size * 0.485)
+            c.tri_solid(tip, right, left, ink, 0u32)
+        }
+        .Dumbbell => {
+            block(mut c, x, y, size, 0.3, 0.46, 0.4, 0.08, ink)
+            block(mut c, x, y, size, 0.24, 0.32, 0.1, 0.36, ink)
+            block(mut c, x, y, size, 0.66, 0.32, 0.1, 0.36, ink)
+            block(mut c, x, y, size, 0.17, 0.4, 0.07, 0.2, ink)
+            block(mut c, x, y, size, 0.76, 0.4, 0.07, 0.2, ink)
+        }
+        .Book => {
+            page(mut c, x, y, size, 0.47, 0.22, ink)
+            page(mut c, x, y, size, 0.53, 0.78, ink)
+        }
+        .Star => {
+            for i in 0u64..5u64 {
+                let a = -PI / 2.0 + i.to_f32() * 2.0 * PI / 5.0
+                let tip = polar(x + mid, y + mid, a, size * 0.33)
+                let before = polar(x + mid, y + mid, a - PI / 5.0, size * 0.14)
+                let after = polar(x + mid, y + mid, a + PI / 5.0, size * 0.14)
+                c.tri_solid(before, tip, after, ink, 0u32)
+                c.tri_solid(ui.canvas.Pt.new(x + mid, y + mid), before, after, ink, 0u32)
+            }
+        }
+        .Gear => {
+            let centre = ui.canvas.Pt.new(x + mid, y + mid)
+            c.arc(centre, size * 0.22, 0.0, 2.0 * PI, ui.canvas.StrokeStyle { width: size * 0.13, ink })
+            for i in 0u64..8u64 {
+                let a = i.to_f32() * PI / 4.0
+                c.line(polar(x + mid, y + mid, a, size * 0.27), polar(x + mid, y + mid, a, size * 0.4), ui.canvas.StrokeStyle { width: size * 0.12, ink })
+            }
+        }
+        .Home => {
+            let roof = ui.canvas.Pt.new(x + mid, y + size * 0.1)
+            c.tri_solid(roof, ui.canvas.Pt.new(x + size * 0.93, y + size * 0.5), ui.canvas.Pt.new(x + size * 0.07, y + size * 0.5), ink, 0u32)
+            block(mut c, x, y, size, 0.2, 0.5, 0.22, 0.38, ink)
+            block(mut c, x, y, size, 0.58, 0.5, 0.22, 0.38, ink)
+        }
+        .Bars => {
+            block(mut c, x, y, size, 0.14, 0.52, 0.18, 0.36, ink)
+            block(mut c, x, y, size, 0.41, 0.14, 0.18, 0.74, ink)
+            block(mut c, x, y, size, 0.68, 0.34, 0.18, 0.54, ink)
+        }
+    }
+}
+
+/// `ink` mixed with white; `by` runs from 0 to 1.
+priv fn lighter(ink: ui.Color, by: f32) -> ui.Color {
+    ui.Color { r: ink.r + (1.0 - ink.r) * by, g: ink.g + (1.0 - ink.g) * by, b: ink.b + (1.0 - ink.b) * by, a: ink.a }
+}
+
+priv fn polar(x: f32, y: f32, angle: f32, reach: f32) -> ui.canvas.Pt {
+    ui.canvas.Pt.new(x + reach * angle.cos(), y + reach * angle.sin())
+}
+
+/// A filled circle shaded from `top` to `bottom`.
+priv fn disc(mut c: ui.canvas.Ctx, x: f32, y: f32, radius: f32, sides: u64, top: ui.Color, bottom: ui.Color) {
+    let middle = ui.Color { r: (top.r + bottom.r) / 2.0, g: (top.g + bottom.g) / 2.0, b: (top.b + bottom.b) / 2.0, a: top.a }
+    for i in 0..sides {
+        let a0 = 2.0 * PI * i.to_f32() / sides.to_f32()
+        let a1 = 2.0 * PI * (i + 1).to_f32() / sides.to_f32()
+        let p = ui.canvas.Pt.new(x + radius * a0.cos(), y + radius * a0.sin())
+        let q = ui.canvas.Pt.new(x + radius * a1.cos(), y + radius * a1.sin())
+        let ink_p = if a0.sin() < 0.0 { top } else { bottom }
+        let ink_q = if a1.sin() < 0.0 { top } else { bottom }
+        c.tri(ui.canvas.Pt.new(x, y), p, q, middle, ink_p, ink_q, 0u32)
+    }
+}
+
+/// A rectangle given in fractions of `size`.
+priv fn block(mut c: ui.canvas.Ctx, left: f32, top: f32, size: f32, x: f32, y: f32, w: f32, h: f32, ink: ui.Color) {
+    let a = ui.canvas.Pt.new(left + size * x, top + size * y)
+    let b = ui.canvas.Pt.new(left + size * (x + w), top + size * y)
+    let d = ui.canvas.Pt.new(left + size * (x + w), top + size * (y + h))
+    let e = ui.canvas.Pt.new(left + size * x, top + size * (y + h))
+    c.tri_solid(a, b, d, ink, 0u32)
+    c.tri_solid(a, d, e, ink, 0u32)
+}
+
+/// One side of an open book, from the spine at `inner` to the edge at `outer`.
+priv fn page(mut c: ui.canvas.Ctx, x: f32, y: f32, size: f32, inner: f32, outer: f32, ink: ui.Color) {
+    let a = ui.canvas.Pt.new(x + size * inner, y + size * 0.36)
+    let b = ui.canvas.Pt.new(x + size * outer, y + size * 0.28)
+    let d = ui.canvas.Pt.new(x + size * outer, y + size * 0.66)
+    let e = ui.canvas.Pt.new(x + size * inner, y + size * 0.74)
+    c.tri_solid(a, b, d, ink, 0u32)
+    c.tri_solid(a, d, e, ink, 0u32)
+}

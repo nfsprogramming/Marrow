@@ -1,0 +1,73 @@
+namespace water
+
+const GOAL: u64 = 2000
+const SAVE: str = "water.bfui"
+const VERSION: u64 = 1
+
+@derive(Copy, Eq) enum Msg { Add(u64), Reset }
+@derive(Copy, std.Json) struct State { ml: u64 = 0u64 }
+
+fn draw(s: State, mut v: ui.View<Msg>) {
+    let shown = if s.ml > GOAL { GOAL } else { s.ml }
+    bloodyfanguikit.screen(mut v, "screen", .Dark) { mut v =>
+        bloodyfanguikit.app_bar_noted(mut v, "bar", "Water", "${s.ml} of ${GOAL} ml", .Dark)
+        bloodyfanguikit.content(mut v, "root") { mut v =>
+            let face = v.style(bloodyfanguikit.card_style(.Dark, 40.0))
+            v.col("hero", ui.Box { h: .Hug, align: .Center, pad: ui.Insets.all(20.0), style: face }) { mut v =>
+                bloodyfanguikit.liquid_gauge(mut v, "gauge", bloodyfanguikit.fraction(shown, GOAL), 180.0, .Dark)
+                v.text("note", if s.ml >= GOAL { "Goal reached" } else { "Keep drinking" }, ui.StyleId.none())
+            }
+            bloodyfanguikit.action(mut v, "glass", "+250 ml", .Dark, .Add(250))
+            v.row("more", ui.Box { h: .Hug, gap: 8.0 }) { mut v =>
+                v.col_ix(0, ui.Box { h: .Hug }) { mut v => bloodyfanguikit.minor(mut v, "small", "+150 ml", .Dark, .Add(150)) }
+                v.col_ix(1, ui.Box { h: .Hug }) { mut v => bloodyfanguikit.minor(mut v, "bottle", "+500 ml", .Dark, .Add(500)) }
+            }
+            bloodyfanguikit.minor(mut v, "reset", "Reset", .Dark, .Reset)
+        }
+    }
+}
+
+fn on(mut s: State, move msg: Msg, move cmds: ui.Cmds<Msg>) -> ui.Cmds<Msg> needs { std.sys.Fs } {
+    match msg {
+        .Add(amount) => s.ml += amount
+        .Reset => s.ml = 0
+    }
+    persist(s)
+    move cmds
+}
+
+/// A failed save is reported and the app keeps running.
+fn persist(s: State) needs { std.sys.Fs } {
+    try { bloodyfanguikit.save(SAVE, s, VERSION)? } catch {
+        std.sys.IoError { .. } => { let _ = dbg("water: could not save") }
+    }
+}
+
+/// Returns the saved state. Exits early rather than overwrite data it can't read.
+fn restore() -> Option<State> needs { std.sys.Fs } {
+    try {
+        match bloodyfanguikit.load<State>(SAVE, VERSION)? {
+            .Missing => .Some(State {})
+            .Ok(s) => .Some(s)
+            .OtherVersion(_) => .None
+            .Corrupt => .None
+        }
+    } catch { std.sys.IoError { .. } => .None }
+}
+
+pub fn main() -> u8 {
+    let saved = provide { std.sys.SystemFs } { restore() }
+    let .Some(state) = saved else {
+        let _ = dbg("water: water.bfui can't be read; move it aside to start fresh")
+        return 1
+    }
+    provide { std.sys.SystemFs, ui.WindowHost } { ui.run("Water Tracker", 400.0, 520.0, state, draw, on) }
+}
+
+test "a saved total comes back" {
+    provide { std.sys.MemFs } {
+        persist(State { ml: 650 })
+        let .Some(s) = restore() else { assert false; return }
+        assert s.ml == 650
+    }
+}

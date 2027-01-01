@@ -1,0 +1,16 @@
+namespace habits
+
+fn on(mut s: habits_core.State, move msg: habits_core.Msg, move cmds: ui.Cmds<habits_core.Msg>) -> ui.Cmds<habits_core.Msg> needs { std.sys.Fs } {
+    habits_core.apply(mut s, msg)
+    if !habits_core.store(s) { let _ = dbg("habits: could not save") }
+    move cmds
+}
+
+pub fn main() -> u8 {
+    let saved = provide { std.sys.SystemFs } { habits_core.open_saved() }
+    let .Some(state) = saved else {
+        let _ = dbg("habits: habits.bfui can't be read; move it aside to start fresh")
+        return 1
+    }
+    provide { std.sys.SystemFs, ui.WindowHost } { ui.run("Habits", 360.0, 640.0, state, habits_core.draw, on) }
+}

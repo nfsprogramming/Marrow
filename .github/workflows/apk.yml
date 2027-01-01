@@ -1,0 +1,54 @@
+name: apk
+on:
+  push:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Install Blood
+        run: |
+          curl -fsSL https://raw.githubusercontent.com/anomalyco/blood/v0.0.26/tools/install/install.sh -o install.sh
+          echo "274a4dcb8b763c0f565110f77aa764f26b1d46dd071cbed569ecf195ede8adb3  install.sh" | sha256sum -c -
+          sh install.sh --version 0.0.26
+          rm install.sh
+          echo "$HOME/.blood/bin" >> "$GITHUB_PATH"
+      - name: Test
+        run: |
+          blood pkg lock
+          blood check
+          blood test
+      - name: Build APK
+        env:
+          KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_B64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+        run: |
+          # With both secrets set, sign with that key so new builds install as updates.
+          if [ -n "$KEYSTORE_B64" ]; then
+            printf '%s' "$KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/release.keystore"
+            export SIGNING_KEYSTORE="$RUNNER_TEMP/release.keystore" SIGNING_PASSWORD="$KEYSTORE_PASSWORD"
+          fi
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-35" "build-tools;35.0.0" >/dev/null
+          export ANDROID_NDK_HOME="${ANDROID_NDK_HOME:-$ANDROID_NDK_LATEST_HOME}"
+          examples/habits-android/build-apk.sh
+      - name: Check that a generated app builds
+        run: |
+          ./new-app.sh demo
+          blood pkg lock
+          blood check
+          blood test
+          # Exercise the own-key path with a key that exists only for this run.
+          export SIGNING_PASSWORD="ci-$GITHUB_RUN_ID" SIGNING_KEYSTORE="$RUNNER_TEMP/ci.keystore"
+          keytool -genkeypair -keystore "$SIGNING_KEYSTORE" -alias release -keyalg RSA -keysize 2048 \
+            -validity 1 -storepass:env SIGNING_PASSWORD -keypass:env SIGNING_PASSWORD -dname "CN=CI"
+          examples/demo-android/build-apk.sh
+      - name: Remove the signing key
+        if: always()
+        run: rm -f "$RUNNER_TEMP/release.keystore" "$RUNNER_TEMP/ci.keystore"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: habits-debug-apk
+          path: examples/habits-android/build/habits-debug.apk

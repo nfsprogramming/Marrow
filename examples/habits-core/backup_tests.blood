@@ -1,0 +1,61 @@
+namespace habits_core
+
+test "a backup restores onto a fresh install" {
+    provide { std.sys.MemFs } {
+        let old = State {}
+        opened(mut old)
+        apply(mut old, .Add(5))
+        apply(mut old, .Finish)
+        apply(mut old, .Pick(1))
+        apply(mut old, .Add(10))
+        apply(mut old, .Backup)
+        handoff(mut old)
+        std.sys.write_text(PASTE_FILE, std.sys.Fs.read_text(COPY_FILE)?)?
+
+        let new = State {}
+        opened(mut new)
+        apply(mut new, .AskRestore)
+        apply(mut new, .Restore)
+        handoff(mut new)
+        assert std.sys.Fs.exists(PASTE_REQUEST)?
+        receive(mut new)
+        assert new.note == 2 && new.portable && new.picked == 1 && new.today == 10
+        apply(mut new, .Pick(0))
+        assert new.days.len() == 1 && new.days[0] == 5
+    }
+}
+
+test "other clipboard text changes nothing" {
+    provide { std.sys.MemFs } {
+        std.sys.write_text(PASTE_FILE, "hello")?
+        let s = State {}
+        apply(mut s, .Add(2))
+        receive(mut s)
+        assert s.note == 3 && s.today == 2
+        std.sys.write_text(PASTE_FILE, bloodyfanguikit.pack(State { picked: 7 }, VERSION))?
+        receive(mut s)
+        assert s.note == 3 && s.today == 2 && s.picked == 0
+    }
+}
+
+test "a backup with invalid parked goal or overflowing values is rejected" {
+    provide { std.sys.MemFs } {
+        let s = State {}
+        apply(mut s, .Add(2))
+        let bad_goal = State {}
+        bad_goal.parked.push(Track { goal: 0 })
+        bad_goal.parked.push(Track {})
+        bad_goal.parked.push(Track {})
+        std.sys.write_text(PASTE_FILE, bloodyfanguikit.pack(bad_goal, VERSION))?
+        receive(mut s)
+        assert s.note == 3 && s.today == 2
+        let bad_count = State { today: MAX_COUNT + 1 }
+        std.sys.write_text(PASTE_FILE, bloodyfanguikit.pack(bad_count, VERSION))?
+        receive(mut s)
+        assert s.note == 3 && s.today == 2
+        let bad_day = State { day: MAX_DAY_NUM + 1 }
+        std.sys.write_text(PASTE_FILE, bloodyfanguikit.pack(bad_day, VERSION))?
+        receive(mut s)
+        assert s.note == 3 && s.today == 2
+    }
+}

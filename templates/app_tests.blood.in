@@ -1,0 +1,18 @@
+namespace habits_core
+
+test "the count survives a restart" {
+    provide { std.sys.MemFs } {
+        let s = State {}
+        apply(mut s, .Add)
+        assert store(s)
+        let .Some(kept) = open_saved() else { assert false; return }
+        assert kept.count == 1
+    }
+}
+
+test "Back closes the About screen" {
+    let s = State {}
+    apply(mut s, .About)
+    assert back(mut s)
+    assert !back(mut s)
+}

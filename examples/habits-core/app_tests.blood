@@ -1,0 +1,307 @@
+namespace habits_core
+
+/// Lays the app out on a 360 x 640 phone screen without opening a window.
+fn check_fits(s: State, ids: [ui.Id]) {
+    let w = ui.Scene.open<Msg>(256, 360.0, 640.0)
+    let shell = ui.Window.headless(.Dark)
+    let text = ui.OutlineText {}
+    let _ = w.step_with(s, mut shell, text, draw)
+    for id in ids {
+        let .Some(r) = w.rect_of(id) else { assert false; return }
+        assert r.x >= 0.0 && r.y >= 0.0 && r.x + r.w <= 360.0 && r.y + r.h <= 640.0
+    }
+}
+
+test "the home screen fits a small phone" {
+    let root = ui.key("screen")
+    check_fits(State {}, [root.child("bar"), root.child("tabs").child("float").child("raised").child("add").child("press"), root.child("tabs")])
+}
+
+test "the settings and history screens lay out" {
+    let root = ui.key("screen")
+    let s = State {}
+    apply(mut s, .Tab(2))
+    check_fits(s, [root.child("settings").child("prefs"), root.child("tabs")])
+    let h = State {}
+    apply(mut h, .Add(2))
+    apply(mut h, .Finish)
+    apply(mut h, .History)
+    check_fits(h, [root.child("bar"), root.child("history")])
+}
+
+fn test_on(mut s: State, move msg: Msg, move cmds: ui.Cmds<Msg>) -> ui.Cmds<Msg> {
+    apply(mut s, msg)
+    move cmds
+}
+
+test "tapping the add button works" {
+    let s = State {}
+    let w = ui.Scene.open<Msg>(256, 360.0, 640.0)
+    let shell = ui.Window.headless(.Dark)
+    let text = ui.OutlineText {}
+    let _ = w.step_with(s, mut shell, text, draw)
+    let root = ui.key("screen")
+    let add = root.child("tabs").child("float").child("raised").child("add").child("press")
+    let .Some(r) = w.rect_of(add) else { assert false; return }
+    let x = r.x + r.w / 2.0
+    let y = r.y + r.h / 2.0
+    w.input_with(mut s, .Down { x, y }, draw, test_on)
+    w.input_with(mut s, .Up { x, y }, draw, test_on)
+    assert s.today == 1
+}
+
+fn framed(s: State, mut v: ui.View<Msg>) {
+    bloodyfanguikit.safe_area(mut v, "safe", 36.0, 24.0, .Dark) { mut v => draw(s, mut v) }
+}
+
+test "content stays clear of the system bars" {
+    let w = ui.Scene.open<Msg>(256, 360.0, 640.0)
+    let shell = ui.Window.headless(.Dark)
+    let text = ui.OutlineText {}
+    let _ = w.step_with(State {}, mut shell, text, framed)
+    let body = ui.key("safe").child("body")
+    let .Some(r) = w.rect_of(body) else { assert false; return }
+    assert r.y == 36.0 && r.y + r.h == 616.0
+}
+
+test "ending the day asks first, and Back cancels" {
+    let s = State {}
+    apply(mut s, .Add(2))
+    apply(mut s, .AskFinish)
+    assert back(mut s)
+    assert s.today == 2 && s.days.is_empty() && !back(mut s)
+    apply(mut s, .AskFinish)
+    let w = ui.Scene.open<Msg>(256, 360.0, 640.0)
+    let shell = ui.Window.headless(.Dark)
+    let text = ui.OutlineText {}
+    let _ = w.step_with(s, mut shell, text, draw)
+    let yes = ui.key("screen").child("end").child("sheet").child("yes")
+    let .Some(r) = w.rect_of(yes) else { assert false; return }
+    assert r.h >= 48.0 && r.y + r.h <= 640.0
+    let x = r.x + r.w / 2.0
+    let y = r.y + r.h / 2.0
+    w.input_with(mut s, .Down { x, y }, draw, test_on)
+    w.input_with(mut s, .Up { x, y }, draw, test_on)
+    assert s.today == 0 && s.days.len() == 1 && s.asking == 0
+}
+
+test "a save from the previous version still opens" {
+    provide { std.sys.MemFs } {
+        std.sys.write_text(SAVE, "bfui1\n1\n{\"nav\":{\"tab\":0,\"stack\":[]},\"today\":4,\"goal\":8,\"days\":[2],\"light\":false}")?
+        let .Some(s) = open_saved() else { assert false; return }
+        assert s.today == 4 && s.asking == 0
+    }
+}
+
+test "each habit keeps its own numbers, also after a restart" {
+    provide { std.sys.MemFs } {
+        let s = State {}
+        apply(mut s, .Add(3))
+        apply(mut s, .Pick(1))
+        assert s.today == 0 && s.goal == 30
+        apply(mut s, .Add(10))
+        apply(mut s, .Finish)
+        apply(mut s, .Pick(0))
+        assert s.today == 3 && s.goal == 8 && s.days.is_empty()
+        assert store(s)
+        let .Some(back) = open_saved() else { assert false; return }
+        apply(mut back, .Pick(1))
+        assert back.days.len() == 1 && back.days[0] == 10 && back.today == 0
+    }
+}
+
+test "the habit switcher fits a small phone" {
+    let row = ui.key("screen").child("bar")
+    check_fits(State {}, [row.index(1).child("habit"), row.index(2).child("habit"), row.child("gear")])
+    let s = State {}
+    apply(mut s, .Pick(1))
+    check_fits(s, [row.index(0).child("habit"), ui.key("screen").child("today").child("hero")])
+}
+
+test "the whole of Today is above the dock on a short phone" {
+    let s = State {}
+    apply(mut s, .Add(2))
+    let w = ui.Scene.open<Msg>(512, 320.0, 568.0)
+    let shell = ui.Window.headless(.Dark)
+    let text = ui.OutlineText {}
+    let _ = w.step_with(s, mut shell, text, draw)
+    let root = ui.key("screen")
+    let .Some(hero) = w.rect_of(root.child("today").child("hero")) else { assert false; return }
+    let .Some(add) = w.rect_of(root.child("tabs").child("float").child("raised").child("add")) else { assert false; return }
+    assert hero.y + hero.h <= add.y && add.y + add.h <= 568.0
+}
+
+test "each habit keeps its own progress when another is on screen" {
+    let s = State {}
+    apply(mut s, .Add(4))
+    apply(mut s, .Pick(1))
+    assert level_of(s, 0) == 0.5 && level_of(s, 1) == 0.0 && level_of(s, 2) == 0.0
+    assert units(0, 1) == "glass" && units(0, 2) == "glasses"
+}
+
+test "goals done and the recent average" {
+    let s = State {}
+    assert goals_done(s) == 0 && recent_average(s.days) == 0
+    apply(mut s, .Add(8))
+    apply(mut s, .Pick(1))
+    assert goals_done(s) == 1
+    let days: Vec<u64> = []
+    for n in [100u64, 1, 2, 3, 4, 5, 6, 8] { days.push(n) }
+    // The first day is older than a week. The other seven make 29, about 4.
+    assert recent_average(days) == 4
+}
+
+/// Draws the app, then taps the middle of the widget `id`.
+fn tap(mut s: State, id: ui.Id) -> bool {
+    let w = ui.Scene.open<Msg>(512, 360.0, 760.0)
+    let shell = ui.Window.headless(.Dark)
+    let text = ui.OutlineText {}
+    w.prefer(.Instant)
+    let _ = w.step_with(s, mut shell, text, draw)
+    let .Some(r) = w.rect_of(id) else { return false }
+    let x = r.x + r.w / 2.0
+    let y = r.y + r.h / 2.0
+    w.input_with(mut s, .Down { x, y }, draw, test_on)
+    w.input_with(mut s, .Up { x, y }, draw, test_on)
+    true
+}
+
+test "ending a day and opening History work by tapping" {
+    let s = State {}
+    apply(mut s, .Add(3))
+    let root = ui.key("screen")
+    apply(mut s, .Tab(2))
+    let day = root.child("settings").child("day")
+    assert tap(mut s, day.child("finish")) && s.asking == 1
+    assert tap(mut s, root.child("end").child("sheet").child("yes"))
+    assert s.asking == 0 && s.today == 0 && s.days.len() == 1
+    assert tap(mut s, day.child("past"))
+    assert s.nav.current() == .Some(HISTORY)
+}
+
+test "the goal buttons in Settings work by tapping" {
+    let s = State {}
+    apply(mut s, .Tab(2))
+    let goal = ui.key("screen").child("settings").child("prefs").child("goal")
+    assert tap(mut s, goal.child("more")) && s.goal == 9
+    assert tap(mut s, goal.child("less")) && s.goal == 8
+}
+
+test "History and Today agree on the streak once today's goal is met" {
+    let s = State {}
+    apply(mut s, .Add(8))
+    apply(mut s, .Finish)
+    assert tally(s).streak == 1 && tally(s).met == 1 && tally(s).best == 8
+    apply(mut s, .Add(9))
+    assert tally(s).streak == 2 && tally(s).met == 2 && tally(s).best == 9
+    assert status(s) == "Goal reached. Streak: 2"
+}
+
+test "a streak earned earlier still counts after it breaks" {
+    let s = State {}
+    for i in 0..3 {
+        apply(mut s, .Add(8))
+        apply(mut s, .Finish)
+    }
+    apply(mut s, .Finish)
+    assert tally(s).streak == 0 && tally(s).longest == 3
+}
+
+test "adding from Overview leaves the habit on screen alone" {
+    let s = State {}
+    apply(mut s, .Add(2))
+    apply(mut s, .Tab(1))
+    assert tap(mut s, ui.key("screen").child("overview").index(1).child("habit").child("act").child("add"))
+    assert s.picked == 0 && s.today == 2
+    assert count_of(s, 1) == 10 && count_of(s, 2) == 0
+    apply(mut s, .AddTo(0))
+    assert s.today == 3
+}
+
+test "a parked habit keeps its log for the weekly dots" {
+    let s = State {}
+    apply(mut s, .Add(8))
+    apply(mut s, .Finish)
+    apply(mut s, .Pick(1))
+    let (days, goals) = log_of(s, 0)
+    assert days.len() == 1 && days[0] == 8 && goals[0] == 8
+    let (none, _) = log_of(s, 2)
+    assert none.is_empty()
+}
+
+test "an add from Overview can be taken back once" {
+    let s = State {}
+    apply(mut s, .AddTo(2))
+    apply(mut s, .UndoAdd)
+    assert count_of(s, 2) == 0 && s.picked == 0 && s.added == 0
+    apply(mut s, .AddTo(0))
+    apply(mut s, .Tab(0))
+    apply(mut s, .UndoAdd)
+    assert s.today == 1
+}
+
+test "week totals cover the seven days before the end given" {
+    let days: Vec<u64> = []
+    for n in 1u64..16u64 { days.push(n) }
+    assert week_total(days, 15) == 84 && week_total(days, 8) == 35 && week_total(days, 0) == 0
+}
+
+test "today's status line" {
+    let s = State {}
+    assert status(s) == "8 to go"
+    apply(mut s, .Add(8))
+    assert status(s) == "Goal reached. Streak: 1"
+    apply(mut s, .Finish)
+    assert status(s) == "8 to go. Streak: 1"
+}
+
+test "changing the goal keeps past days as they were" {
+    let s = State {}
+    apply(mut s, .Add(8))
+    apply(mut s, .Finish)
+    apply(mut s, .More)
+    assert goal_of(s, 0) == 8 && s.goal == 9
+    assert bloodyfanguikit.days_met_each(s.days, day_goals(s)) == 1
+    apply(mut s, .Pick(1))
+    apply(mut s, .Pick(0))
+    assert goal_of(s, 0) == 8
+}
+
+test "the end of a day can be undone" {
+    let s = State {}
+    apply(mut s, .Add(3))
+    apply(mut s, .AskFinish)
+    apply(mut s, .Finish)
+    apply(mut s, .Reopen)
+    assert s.today == 3 && s.days.is_empty() && s.past_goals.is_empty()
+}
+
+test "the round button adds, and from Settings shows Today" {
+    let s = State {}
+    apply(mut s, .QuickAdd)
+    assert s.today == 1 && s.nav.tab == 0
+    apply(mut s, .Tab(2))
+    apply(mut s, .QuickAdd)
+    assert s.today == 2 && s.nav.tab == 0
+    apply(mut s, .Tab(1))
+    apply(mut s, .QuickAdd)
+    assert s.today == 3 && s.nav.tab == 1
+    apply(mut s, .UndoAdd)
+    assert s.today == 2
+}
+
+test "tapping the circle undoes, and the gear opens Settings" {
+    let s = State {}
+    apply(mut s, .Add(3))
+    let root = ui.key("screen")
+    assert tap(mut s, root.child("today").child("hero").child("top").child("orb").child("undo")) && s.today == 2
+    assert tap(mut s, root.child("bar").child("gear").child("open").child("press")) && s.nav.tab == 2
+}
+
+test "the phone's angle reaches the water and changes nothing else" {
+    let s = State {}
+    apply(mut s, .Add(3))
+    tilt(mut s, -420)
+    assert s.lean == -420 && s.today == 3
+    check_fits(s, [ui.key("screen").child("today").child("hero")])
+}

@@ -1,0 +1,146 @@
+namespace screenshots
+
+/// Renders `s` without a window and writes a PNG at twice the point size.
+fn shot(path: str, s: habits_core.State, w: f32, h: f32) -> bool needs { ui.WindowHost } {
+    let theme: ui.tokens.Theme = if s.light { .Light } else { .Dark }
+    let mode = ui.SurfaceMode.Headless { scale: ui.BackingScale.Retina2x }
+    let sh = ui.Window.open(w, h, "screenshot", theme, mode)
+    if !sh.is_open() { return false }
+    let scene = ui.Scene.open<habits_core.Msg>(512u64, w, h)
+    scene.prefer(.Instant)
+    let kind = scene.step_host_with(s, mut sh, habits_core.draw)
+    if !(kind is ui.engine.FrameKind.Idle) { let _ = sh.present_offscreen(mut scene, kind, false) }
+    let ok = sh.screenshot(path)
+    scene.close()
+    sh.close()
+    ok
+}
+
+fn on(mut s: habits_core.State, move msg: habits_core.Msg, move cmds: ui.Cmds<habits_core.Msg>) -> ui.Cmds<habits_core.Msg> {
+    habits_core.apply(mut s, msg)
+    move cmds
+}
+
+/// Writes frames of the vessel filling after two taps, 25 a second.
+fn film() -> bool needs { ui.WindowHost } {
+    let mode = ui.SurfaceMode.Headless { scale: ui.BackingScale.Retina2x }
+    let sh = ui.Window.open(360.0, 760.0, "screenshot", .Dark, mode)
+    if !sh.is_open() { return false }
+    let scene = ui.Scene.open<habits_core.Msg>(512u64, 360.0, 760.0)
+    scene.prefer(.Full)
+    let s = habits_core.State {}
+    habits_core.apply(mut s, .Add(3))
+    let ok = true
+    for i in 0u64..75u64 {
+        scene.input_with(mut s, ui.Input.Tick { now_ns: (i + 1u64) * 40_000_000u64 }, habits_core.draw, on)
+        if i == 55u64 {
+            habits_core.apply(mut s, .Tab(2))
+            scene.invalidate()
+        }
+        if i == 40u64 {
+            // Slide the drop from Water to Reading.
+            habits_core.apply(mut s, .Pick(2))
+            scene.invalidate()
+        }
+        if i == 5u64 || i == 30u64 {
+            // The second tap reaches the goal of 8.
+            habits_core.apply(mut s, .Add(if i == 5u64 { 2 } else { 3 }))
+            scene.invalidate()
+        }
+        let kind = scene.step_host_with(s, mut sh, habits_core.draw)
+        if !(kind is ui.engine.FrameKind.Idle) { let _ = sh.present_offscreen(mut scene, kind, false) }
+        ok = sh.screenshot("frame-${100u64 + i}.png") && ok
+    }
+    scene.close()
+    sh.close()
+    ok
+}
+
+/// A few days of made-up use, so the screens have something to show.
+fn sample() -> habits_core.State {
+    let s = habits_core.State {}
+    let counts: [u64] = [5, 4, 8, 6, 2, 7, 5, 8, 6, 9, 8, 3, 8, 10]
+    for i in 0..counts.len() {
+        habits_core.apply(mut s, .Add(counts[i]))
+        habits_core.apply(mut s, .Finish)
+    }
+    habits_core.apply(mut s, .Add(5))
+    s
+}
+
+/// Writes one PNG per screen into the folder it is run from.
+pub fn main() -> u8 {
+    provide { ui.WindowHost } {
+        let today = sample()
+        let all = sample()
+        habits_core.apply(mut all, .Pick(1))
+        for n in [30u64, 10, 30, 40] {
+            habits_core.apply(mut all, .Add(n))
+            habits_core.apply(mut all, .Finish)
+        }
+        habits_core.apply(mut all, .Pick(0))
+        habits_core.apply(mut all, .AddTo(1))
+        habits_core.apply(mut all, .AddTo(1))
+        habits_core.apply(mut all, .AddTo(2))
+        habits_core.apply(mut all, .Tab(1))
+        habits_core.apply(mut all, .AddTo(0))
+        let drawn = habits_core.State {}
+        let week: [u64] = [5, 4, 6, 3, 2, 7, 5, 7, 8, 9, 8, 8, 9, 8]
+        for i in 0..week.len() {
+            habits_core.apply(mut drawn, .Add(week[i]))
+            habits_core.apply(mut drawn, .Finish)
+        }
+        habits_core.apply(mut drawn, .Add(5))
+        let _ = shot("mock-size.png", drawn, 320.0, 660.0)
+        habits_core.tilt(mut drawn, 350)
+        let _ = shot("tilt-right.png", drawn, 320.0, 660.0)
+        habits_core.tilt(mut drawn, -1200)
+        let _ = shot("tilt-left.png", drawn, 320.0, 660.0)
+        habits_core.tilt(mut drawn, 0)
+        let ov = shot("overview.png", all, 360.0, 760.0) && shot("overview-small.png", all, 320.0, 568.0)
+        let ok = shot("today.png", today, 360.0, 760.0)
+        let settings = sample()
+        habits_core.opened(mut settings)
+        habits_core.apply(mut settings, .Tab(2))
+        let ok2 = shot("settings.png", settings, 360.0, 760.0)
+        let history = sample()
+        habits_core.apply(mut history, .History)
+        let ok3 = shot("history.png", history, 360.0, 760.0)
+        let light = sample()
+        habits_core.apply(mut light, .Light)
+        let ok4 = shot("today-light.png", light, 360.0, 760.0)
+        let small = sample()
+        let ok5 = shot("today-small.png", small, 320.0, 568.0)
+        let confirm = sample()
+        habits_core.apply(mut confirm, .AskClear)
+        let ok6 = shot("confirm.png", confirm, 360.0, 760.0)
+        let prefs = sample()
+        habits_core.apply(mut prefs, .Tab(2))
+        habits_core.apply(mut prefs, .Light)
+        let ok7 = shot("settings-light.png", prefs, 360.0, 760.0)
+        let first = habits_core.State {}
+        let ok8 = shot("first-launch.png", first, 360.0, 760.0)
+        let empty = habits_core.State {}
+        habits_core.apply(mut empty, .History)
+        let ok9 = shot("history-empty.png", empty, 360.0, 760.0)
+        let phone = sample()
+        habits_core.opened(mut phone)
+        habits_core.new_day(mut phone, 20000)
+        habits_core.apply(mut phone, .Pick(1))
+        habits_core.apply(mut phone, .Add(999990))
+        let ok10 = shot("today-phone.png", phone, 320.0, 568.0)
+        let dated = habits_core.State {}
+        habits_core.new_day(mut dated, 20810)
+        let counts: [u64] = [5, 4, 8, 6, 2, 7, 5, 8, 6, 9, 8, 3, 8, 10]
+        for i in 0..counts.len() {
+            habits_core.apply(mut dated, .Add(counts[i]))
+            habits_core.new_day(mut dated, 20811 + i)
+        }
+        habits_core.apply(mut dated, .History)
+        let ok11 = shot("history-dated.png", dated, 360.0, 760.0)
+        if ok && ok2 && ok3 && ok4 && ok5 && ok6 && ok7 && ok8 && ok9 && ok10 && ok11 && film() && ov { 0u8 } else {
+            let _ = dbg("screenshots: could not render; see examples/screenshots/README.md")
+            1u8
+        }
+    }
+}

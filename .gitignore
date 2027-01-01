@@ -1,0 +1,41 @@
+.blood/
+*.exe
+*.dll
+*.pdb
+*.lib
+*.exp
+*.o
+*.obj
+*.so
+
+# saves written by the examples (save() writes "$path.tmp")
+*.bfui
+*.bfui.tmp
+
+# secrets
+.env
+.env.*
+!.env.example
+*.keystore
+*.jks
+
+# OS, editor, and temp files
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+*.swp
+*~
+*.bak
+*.bundle
+*.log
+release.txt
+shots/
+backup.out
+paste.request
+paste.in
+
+# APK build output and local release artifacts
+build/
+*.apk
+*.apk.idsig
